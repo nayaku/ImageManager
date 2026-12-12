@@ -25,8 +25,8 @@
         </Setter>
     </Style>
 
-    <!--  卡片宽度滑块（细轨道 + 圆把手）  -->
-    <Style x:Key="AppCardWidthSlider" TargetType="Slider">
+    <!--  滑块（细轨道 + 圆把手）  -->
+    <Style x:Key="AppSlider" TargetType="Slider">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsMoveToPointEnabled" Value="True" />
         <Setter Property="MinHeight" Value="18" />

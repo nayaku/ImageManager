@@ -905,16 +905,8 @@
                         Width="130"
                         Maximum="{Binding MaxCardWidth, Mode=OneWay}"
                         Minimum="120"
-                        Style="{StaticResource AppCardWidthSlider}"
+                        Style="{StaticResource AppSlider}"
                         Value="{Binding CardWidth}" />
-                    <TextBlock
-                        Width="42"
-                        Margin="10,0,0,0"
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Foreground="{DynamicResource SecondaryTextBrush}"
-                        Text="{Binding CardWidth, StringFormat={}{0:0} px}"
-                        TextAlignment="Right" />
                 </StackPanel>
             </Grid>
         </Border>

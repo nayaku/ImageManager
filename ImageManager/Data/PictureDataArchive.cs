@@ -30,10 +30,8 @@ namespace ImageManager.Data
         private string _filePath;
         private static bool _isInitialized = false;
 
-        public List<Picture> Pictures { get; set; }
-        public EventHandler<ProgressEventArgs> ProgressChanged { get; set; }
-
-        public PictureDataArchive(UserSettingsData userSettingData, ImageContext context, string filePath)
+        public PictureDataArchive(UserSettingsData userSettingData,
+            ImageContext context, string filePath)
         {
             _userSettingData = userSettingData;
             _context = context;
@@ -44,13 +42,15 @@ namespace ImageManager.Data
         /// 保存
         /// </summary>
         /// <param name="cancellationToken"></param>
-        public void Save(CancellationToken cancellationToken)
+        public void Save(IEnumerable<Picture> Pictures,
+            ProcessProgress processProgress,
+            CancellationToken cancellationToken)
         {
-            ProgressChanged?.Invoke(this, new ProgressEventArgs { Progress = 0, Message = "正在初始化……" });
+            processProgress.Report((0, "正在初始化……"));
             InitNativeLibrary();
 
             // 计算大小
-            ProgressChanged?.Invoke(this, new ProgressEventArgs { Progress = 0, Message = "正在计算总大小……" });
+            processProgress.Report((0, "正在计算总大小……"));
             var pictureStoreInfos = new List<PictureStoreInfo>();
             var totalByte = 0uL;
             var fileInfos = new List<FileInfo>();
@@ -65,7 +65,7 @@ namespace ImageManager.Data
                 var pictureStoreInfo = new PictureStoreInfo()
                 {
                     Title = picture.Title,
-                    Labels = picture.Labels.Select(l => l.Name).ToList(),
+                    Labels = [.. picture.Labels.Select(l => l.Name)],
                     Extension = fileInfo.Extension,
                     Length = (uint)fileInfo.Length,
                 };
@@ -83,7 +83,7 @@ namespace ImageManager.Data
             totalByte += (ulong)pictureStoreInfosStream.Length;
 
             // 准备压缩
-            ProgressChanged?.Invoke(this, new ProgressEventArgs { Progress = 0, Message = "正在创建压缩包……" });
+            processProgress.Report((0, "正在创建压缩包……"));
             using var fs = new FileStream(_filePath, FileMode.Create);
             // 写入头部
             fs.Write(Encoding.UTF8.GetBytes(Magic));
@@ -110,7 +110,7 @@ namespace ImageManager.Data
             var fin = false;
             Task.Run(() =>
             {
-                ProgressChanged?.Invoke(this, new ProgressEventArgs { Progress = 0, Message = "正在压缩……" });
+                processProgress.Report((0, "正在压缩……"));
                 while (!fin)
                 {
                     if (cancellationToken.IsCancellationRequested)
@@ -118,14 +118,10 @@ namespace ImageManager.Data
                     ulong progressIn;
                     lock (xzStream)
                         xzStream.GetProgress(out progressIn, out ulong progressOut);
-                    ProgressChanged?.Invoke(this, new ProgressEventArgs
-                    {
-                        Progress = 100.0 * progressIn / totalByte,
-                        Message = "正在压缩……"
-                    });
+                    processProgress.Report((100.0 * progressIn / totalByte, "正在压缩……"));
                     Task.Delay(200).Wait();
                 }
-                ProgressChanged?.Invoke(this, new ProgressEventArgs { Progress = 100, Message = "压缩完成！" });
+                processProgress.Report((100, "压缩完成！"));
             }, cancellationToken);
 
             // 写入数据库
@@ -177,9 +173,11 @@ namespace ImageManager.Data
         /// <exception cref="PictureDataArchiveFileFormatNotSupportException"></exception>
         /// <exception cref="PictureDataArchiveVersionNotSupportException"></exception>
         /// <exception cref="PictureDataArchiveFileDamagedException"></exception>
-        public void Load(CancellationToken cancellationToken, ReadOnlyCollection<Picture> tempPictures)
+        public List<Picture> Load(ProcessProgress processProgress,
+            ReadOnlyCollection<Picture> tempPictures,
+            CancellationToken cancellationToken)
         {
-            ProgressChanged?.Invoke(this, new ProgressEventArgs { Progress = 0, Message = "正在初始化……" });
+            processProgress.Report((0, "正在初始化……"));
             InitNativeLibrary();
 
             // 打开文件
@@ -215,17 +213,13 @@ namespace ImageManager.Data
             var xmlSerializer = new XmlSerializer(typeof(List<PictureStoreInfo>));
             var pictureStoreInfos = (List<PictureStoreInfo>)xmlSerializer.Deserialize(storeInfosStream);
             // 读取图片
-            Pictures = new();
+            var pictures = new List<Picture>();
             for (var pictureStoreInfoIndex = 0; pictureStoreInfoIndex < pictureStoreInfos.Count; pictureStoreInfoIndex++)
             {
                 if (cancellationToken.IsCancellationRequested)
-                    return;
+                    return pictures;
                 var pictureStoreInfo = pictureStoreInfos[pictureStoreInfoIndex];
-                ProgressChanged?.Invoke(this, new ProgressEventArgs
-                {
-                    Progress = 100.0 * pictureStoreInfoIndex / pictureStoreInfos.Count,
-                    Message = "正在解压缩……"
-                });
+                processProgress.Report((100.0 * pictureStoreInfoIndex / pictureStoreInfos.Count, "正在解压缩……"));
 
                 var fileInfo = new FileInfo(Path.Join(_userSettingData.TempFolderPath,
                     "Decompress" + pictureStoreInfo.Extension));
@@ -257,12 +251,11 @@ namespace ImageManager.Data
                     }
                     picture.Labels.Add(label);
                 }
-                Pictures.Add(picture);
+                pictures.Add(picture);
             }
-            if (cancellationToken.IsCancellationRequested)
-                return;
-            ProgressChanged?.Invoke(this, new ProgressEventArgs { Progress = 100, Message = "解压缩完成！" });
+            processProgress.Report((100, "解压缩完成！"));
             _context.SaveChanges();
+            return pictures;
         }
 
         public static bool IsPictureDataArchiveFile(string filePath)
@@ -281,43 +274,22 @@ namespace ImageManager.Data
         {
             if (_isInitialized)
                 return;
-            string libDir = "runtimes";
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                libDir = Path.Combine(libDir, "win-");
-            else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                libDir = Path.Combine(libDir, "linux-");
-            else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-                libDir = Path.Combine(libDir, "osx-");
-
-            switch (RuntimeInformation.ProcessArchitecture)
+            var arch = RuntimeInformation.ProcessArchitecture switch
             {
-                case Architecture.X86:
-                    libDir += "x86";
-                    break;
-                case Architecture.X64:
-                    libDir += "x64";
-                    break;
-                case Architecture.Arm:
-                    libDir += "arm";
-                    break;
-                case Architecture.Arm64:
-                    libDir += "arm64";
-                    break;
-            }
-            libDir = Path.Combine(libDir, "native");
+                Architecture.X86 => "x86",
+                Architecture.X64 => "x64",
+                //Architecture.Arm64 => "arm64",
+                _ => throw new PlatformNotSupportedException(
+                    $"不支持的架构 {RuntimeInformation.ProcessArchitecture}"),
+            };
 
-            string libPath = null;
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                libPath = Path.Combine(libDir, "liblzma.dll");
-            else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                libPath = Path.Combine(libDir, "liblzma.so");
-            else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-                libPath = Path.Combine(libDir, "liblzma.dylib");
-
-            if (libPath == null)
-                throw new PlatformNotSupportedException($"Unable to find native library.");
-            if (!File.Exists(libPath))
-                throw new PlatformNotSupportedException($"Unable to find native library [{libPath}].");
+            string[] candidates =
+            [
+                Path.Join("liblzma.dll"),
+                Path.Join("runtimes", $"win-{arch}", "native", "liblzma.dll"),
+            ];
+            var libPath = Array.Find(candidates, File.Exists)
+                ?? throw new PlatformNotSupportedException("找不到 liblzma.dll");
 
             XZInit.GlobalInit(libPath);
             _isInitialized = true;
@@ -336,17 +308,6 @@ namespace ImageManager.Data
 
     }
 
-    public class ProgressEventArgs : EventArgs
-    {
-        /// <summary>
-        /// 进度，0-100
-        /// </summary>
-        public double Progress { get; set; }
-        /// <summary>
-        /// 消息
-        /// </summary>
-        public string Message { get; set; }
-    }
     /// <summary>
     /// 文件格式错误
     /// </summary>

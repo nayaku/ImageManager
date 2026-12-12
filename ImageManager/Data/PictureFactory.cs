@@ -87,13 +87,17 @@ namespace ImageManager.Data
 
             // 相似判断
             var phash = ImagePhash.ComputeDigest(bitmap.ToLuminanceImage()).Coefficients;
-            var similarPictures = _context.Pictures.AsEnumerable().Where(
-                p => ImagePhash.GetCrossCorrelation(p.WeakHash, phash) > UserSettingData.SimilarityThreshold
-                ).ToList();
-            if (tempPictures != null)
-                similarPictures.AddRange(tempPictures.Where(
+            var similarPictures = new List<Picture>();
+            if (UserSettingData.EnableSimilarPictureCheck)
+            {
+                similarPictures.AddRange(_context.Pictures.AsEnumerable().Where(
                     p => ImagePhash.GetCrossCorrelation(p.WeakHash, phash) > UserSettingData.SimilarityThreshold
                     ).ToList());
+                if (tempPictures != null)
+                    similarPictures.AddRange(tempPictures.Where(
+                        p => ImagePhash.GetCrossCorrelation(p.WeakHash, phash) > UserSettingData.SimilarityThreshold
+                        ).ToList());
+            }
 
             // 保存到临时文件夹
             string saveFileName;
@@ -102,10 +106,13 @@ namespace ImageManager.Data
                 var md5String = Convert.ToBase64String(md5).TrimEnd('=').Replace('+', '-').Replace('/', '_');
                 saveFileName = $"{md5String}{Random.Shared.Next()}";
             } while (File.Exists(Path.Join(UserSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath))));
+
+            var tempFilePath = Path.Join(UserSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath));
             if (deleteSourceFile)
-                File.Move(filePath, Path.Join(UserSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath)));
+                File.Move(filePath, tempFilePath);
             else
-                File.Copy(filePath, Path.Join(UserSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath)));
+                File.Copy(filePath, tempFilePath);
+
 
             string? thumbFileName = null;
             // 生成缩略图

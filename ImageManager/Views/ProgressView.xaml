@@ -12,7 +12,7 @@
     Width="600"
     Height="90"
     d:DataContext="{d:DesignInstance Type=viewModels:ProgressViewModel}"
-    Loaded="{s:Action Process}"
+    Loaded="{s:Action Loaded}"
     ResizeMode="NoResize"
     ShowNonClientArea="False"
     WindowStyle="None"

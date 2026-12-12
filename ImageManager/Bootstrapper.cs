@@ -21,9 +21,10 @@ namespace ImageManager
             builder.Bind<ConfigurationData>().ToInstance(ConfigurationData.Default);
             var appStateData = AppStateData.Default;
             builder.Bind<AppStateData>().ToInstance(appStateData);
+            builder.Bind<TempStateData>().ToInstance(TempStateData.Default);
 
             // 准备数据库
-            var context = new ImageContext();
+            using var context = new ImageContext();
             var migrator = context.GetService<IMigrator>();
             foreach (var migration in context.Database.GetPendingMigrations())
             {
@@ -38,7 +39,7 @@ namespace ImageManager
             Task.Run(() =>
             {
                 // 解决SQLite并发处理的问题
-                var context = new ImageContext();
+                using var context = new ImageContext();
                 // 清理待删除文件
                 if (appStateData.WaitToDeleteFiles != null)
                 {
@@ -56,9 +57,12 @@ namespace ImageManager
                         File.Delete(file);
                 }
                 // 清理0引用的标签
-                var labels = context.Labels.Where(x => x.Num == 0).ToList();
-                context.Labels.RemoveRange(labels);
-                context.SaveChangesAsync();
+                if (userSettingData.ClearUnUsedLabel)
+                {
+                    var labels = context.Labels.Where(x => x.Num == 0).ToList();
+                    context.Labels.RemoveRange(labels);
+                    context.SaveChanges();
+                }
             });
         }
     }

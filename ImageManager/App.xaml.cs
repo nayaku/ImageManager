@@ -34,7 +34,7 @@ namespace ImageManager
                 ThemeManager.Current.ApplicationTheme = theme;
             }
         }
-        private static Mutex mutex;
+        private static Mutex? mutex;
         //系统能够识别有名称的互斥，因此可以使用它禁止应用程序启动两次 
         //第二个参数可以设置为产品的名称:Application.ProductName 
         // 每次启动应用程序，都会验证名称为OnlyRun的互斥是否存在 
@@ -78,6 +78,51 @@ namespace ImageManager
                 Shutdown();
             }
             Debug.WriteLine("OnStartup");
+        }
+
+        /// <summary>
+        /// 设置迁移完成后重启程序。
+        /// </summary>
+        public static void RestartApplication()
+        {
+            var exePath = Environment.ProcessPath;
+            if (exePath == null)
+            {
+                MessageBox.Show("无法获取程序路径，请手动重新启动程序。", "设置",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 先释放单实例互斥，新进程才能启动
+            try
+            {
+                mutex?.ReleaseMutex();
+            }
+            catch
+            {
+                // 未持有互斥时忽略
+            }
+
+            mutex?.Dispose();
+            mutex = null;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    WorkingDirectory = AppContext.BaseDirectory,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"重启失败，请手动重新启动程序。\n{ex.Message}", "设置",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            Current.Shutdown();
         }
 
 

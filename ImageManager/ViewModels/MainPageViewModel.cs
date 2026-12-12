@@ -7,7 +7,6 @@ using ImageManager.Settings;
 using ImageManager.Tools.Helper;
 using Microsoft.EntityFrameworkCore;
 using StyletIoC;
-using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq.Dynamic.Core;
@@ -16,7 +15,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
 using static ImageManager.Settings.ViewSettingsData;
 using Label = ImageManager.Data.Model.Label;
 using Path = System.IO.Path;
@@ -86,7 +84,11 @@ namespace ImageManager.ViewModels
                     return OrderBy switch
                     {
                         OrderByEnum.AddTime => Pictures.GroupBy(p => p.Item.AddTime.ToString("yyyy-MM")).ToList(),
-                        OrderByEnum.Title => Pictures.GroupBy(p => !string.IsNullOrEmpty(p.Item.Title) ? StringInfo.GetNextTextElement(p.Item.Title) : string.Empty).ToList(),
+                        OrderByEnum.Title => Pictures
+                            .GroupBy(p => !string.IsNullOrEmpty(p.Item.Title)
+                            ? StringInfo.GetNextTextElement(p.Item.Title)
+                            : string.Empty)
+                            .ToList(),
                         OrderByEnum.AddState => Pictures.GroupBy(p => p.Item.AddState switch
                         {
                             PictureAddStateEnum.WaitToAdd => "待添加",
@@ -119,7 +121,7 @@ namespace ImageManager.ViewModels
             _fatherViewModel = fatherViewModel;
 
             // 筛选标签更变
-            FilterLabels.CollectionChanged += (object? sender, NotifyCollectionChangedEventArgs e) =>
+            FilterLabels.CollectionChanged += (sender, e) =>
             {
                 ShowFilterLabelPanel = FilterLabels.Count > 0;
                 RefreshPicture();
@@ -140,6 +142,7 @@ namespace ImageManager.ViewModels
 
             if (_fatherViewModel is RootViewModel rootViewModel && rootViewModel.SearchText != null)
                 query = query.Where(p => EF.Functions.Like(p.Title, "%" + rootViewModel.SearchText + "%"));
+            // TODO like可能有问题
             if (FilterLabels.Count != 0)
                 query = query.Where(p => p.Labels.Count(l => FilterLabels.Contains(l)) == FilterLabels.Count);
             var orderBy = Enum.GetName(OrderBy)!;
@@ -174,27 +177,9 @@ namespace ImageManager.ViewModels
         public void RefreshPicture()
         {
             _skipNum = 0;
-            var dispatcher = Application.Current?.Dispatcher;
-            // 空库刷新时先让骨架屏渲染一帧，再执行查询
-            if (dispatcher == null || HasPictures)
-            {
-                UpdatePicture();
-                return;
-            }
             IsLoading = true;
-            dispatcher.BeginInvoke(
-                new Action(() =>
-                {
-                    try
-                    {
-                        UpdatePicture();
-                    }
-                    finally
-                    {
-                        IsLoading = false;
-                    }
-                }),
-                DispatcherPriority.Background);
+            UpdatePicture();
+            IsLoading = false;
         }
 
         public void FetchMorePicture()

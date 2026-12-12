@@ -112,7 +112,6 @@
                             Header="截图"
                             InputGestureText="Ctrl+Alt+Shift+X" />
                         <CheckBox Content="截图时隐藏" IsChecked="{Binding IsHideWhenScreenShoot}" />
-                        <CheckBox Content="启动时还原贴片" IsChecked="{Binding RestoreStickerOnStartup}" />
                     </MenuItem>
                     <MenuItem Header="选择">
                         <MenuItem
@@ -160,6 +159,7 @@
                             Header="删除图片"
                             InputGestureText="Delete" />
                     </MenuItem>
+                    <MenuItem Command="{s:Action OpenSettings}" Header="设置" />
                     <MenuItem Header="帮助">
                         <MenuItem Command="{s:Action CheckUpdate}" Header="检测更新" />
                         <MenuItem Command="{s:Action About}" Header="关于" />

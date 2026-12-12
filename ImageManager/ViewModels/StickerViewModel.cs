@@ -103,7 +103,8 @@ namespace ImageManager.ViewModels
         private static string SaveImageFromFile(string imagePath)
         {
             var fileName = Guid.NewGuid().ToString("N") + Path.GetExtension(imagePath);
-            File.Copy(imagePath, Path.Join(UserSettingsData.Default.StickerFolderPath, fileName));
+            var targetPath = Path.Join(UserSettingsData.Default.StickerFolderPath, fileName);
+            File.Copy(imagePath, targetPath);
             return fileName;
         }
 
@@ -254,7 +255,7 @@ namespace ImageManager.ViewModels
             if (_state.IsFolded) return;
             // 图片已落盘到 STMP，直接复用，无需再写临时文件
             var rootViewModel = (Application.Current.MainWindow as Window)?.DataContext as RootViewModel;
-            rootViewModel?.AddPicturesInner([ImageFilePath]);
+            rootViewModel?.AddPicturesInnerAsync([ImageFilePath]);
         }
 
         public void FocusAndExpand()

@@ -66,14 +66,14 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
   若超出所在屏幕工作区（换算为 DIP 后）的 90%，则按较小比例把 `ZoomRate` 压到屏幕内（再乘 0.9 留边）；
   截图（已指定 `initPoint`）与启动还原不参与，由 `_canZoomInInitially` 控制
 - `Instances` 静态集合保存所有贴片包装（`StickerViewModelWrapper`，暴露 `ThumbnailSource`）；贴纸右键菜单「参考图列表」据此列出全部贴片，点击即 `FocusAndExpand()`
-- **落盘**：创建贴片时图片即写入 `SD\STMP`（图库来源用 `File.Copy` 保留原格式，截图/剪贴板编码为 PNG，文件名为 GUID）。`AddToDatabase()` 直接复用该 STMP 文件回存图库
+- **落盘**：创建贴片时图片即写入 `StorePath\STMP`（默认 `SD\STMP`；图库来源用 `File.Copy` 保留原格式，截图/剪贴板编码为 PNG，文件名为 GUID）。`AddToDatabase()` 直接复用该 STMP 文件回存图库
 - **状态持久化**：每张贴片一个独立的 `STMP\{GUID}.xml`，由 `StickerStateData`（继承 `SettingsBase`）自行防抖存盘——
   任意属性变更即触发，无轮询、无状态比对。窗口坐标由 XAML 双向绑定（`Left/Top` `Mode=TwoWay`）直接写入 state。
   `AppStateData.Stickers` 仅是一份 `ObservableCollection<string>` 文件名登记表，不含状态数据。
   状态只保存 DPI 无关量（缩放因子、源像素裁剪、DIP 坐标）
-- **启动还原**：勾选主界面「启动时还原贴片」（`RestoreStickerOnStartup`）后，`RootViewModel.RestoreOrClearStickers()`
+- **启动还原**：在设置窗口开启「启动时还原上次打开的贴片」（`RestoreStickerOnStartup`）后，`RootViewModel.RestoreOrClearStickers()`
   遍历登记表逐个 `SettingsBase.Load<StickerStateData>` 重建贴片，剔除图片或 xml 缺失的残留登记，并删除未被引用的 STMP 孤儿文件；
-  未勾选则清空登记表与 STMP 全部文件。关闭单张贴片只移出登记表，其 STMP 文件留待下次启动作为孤儿清理
+  未开启则清空登记表与 STMP 全部文件。关闭单张贴片只移出登记表，其 STMP 文件留待下次启动作为孤儿清理
 - 四种构造：`StickerViewModel(string imagePath)`（来自图库文件，`IsFromDatabase=true`，允许初始缩放）/ `StickerViewModel(Bitmap)`（剪贴板，允许初始缩放）/ `StickerViewModel(Bitmap, Point)`（截图，落点为 `initPoint`，不做初始缩放）/ `StickerViewModel(StickerStateData)`（启动还原，从 STMP 已有文件加载、不复制）
 
 ### 拖拽导入
@@ -86,7 +86,7 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
 
 ### 数据层
 
-- **ImageContext.cs** — EF Core `DbContext`，使用 SQLite（数据库文件 `Image.db` 位于可执行文件旁）；通过 EF 代理实现懒加载
+- **ImageContext.cs** — EF Core `DbContext`，使用 SQLite（数据库文件固定为软件目录下的 `Image.db`）；通过 EF 代理实现懒加载
 - **Data/Model/** — `Picture`（图片记录，含 MD5 和感知哈希）、`Label`（标签），多对多关系
 - **PictureFactory.cs** — 图片导入处理：格式识别、MD5 哈希、感知哈希（Shipwreck.Phash）、缩略图生成
 - **PictureDataArchive.cs** — 自定义图库归档格式 `.pdaf`（Magic `PDAF`）：`Save` / `Load` 实现整库的导入/导出，并通过 `ProgressChanged` 事件汇报进度（对应 `ExportImageProgressViewModelWrap` 等 VM）
@@ -98,7 +98,7 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
 
 | 类 | 文件 | 内容 |
 |---|---|---|
-| `UserSettingsData` | `UserSettings.xml` | 用户可调设置：存储路径（`StorePath` 及派生的 `ImageFolderPath` / `TempFolderPath` / `StickerFolderPath`）、`RestoreStickerOnStartup`、`ClearUnUsedLabel`、缩略图宽度、相似度阈值、`IsHideWhenScreenShoot`；用 `[SettingsItem]` / `[HideInSettings]`（`SettingsAttribute.cs`）标注展示名与说明，数值项另用 `[Range]` 标注取值范围；构造时自动创建 IMG/TMP/STMP 目录 |
+| `UserSettingsData` | `UserSettings.xml` | 用户可调设置：存储路径（`StorePath` 及派生的 `ImageFolderPath` / `TempFolderPath` / `StickerFolderPath`）、`RestoreStickerOnStartup`、`ClearUnUsedLabel`、`ThumbnailWidth`、`EnableSimilarPictureCheck`、`SimilarityThreshold`、`IsHideWhenScreenShoot`；用 `[SettingsItem]`（`Group` / `Order` / `Unit` / `Editor`）标注展示信息，数值项另用 `[Range]`，`StorePath` 用 `[SettingsPath]` 校验；构造/加载后自动创建 IMG/TMP/STMP 目录 |
 | `ViewSettingsData` | `ViewSettings.xml` | 界面状态：主题模式（`ThemeMode`：明 / 暗 / 跟随系统，默认跟随系统）、强调色序号（`AccentIndex`）、卡片宽度、排序（`OrderByEnum`）、升降序、分组 |
 | `ConfigurationData` | `Configuration.xml` | 内部参数：`FirstLoadPictureNum`、`TakePictureNumOneTime` |
 | `AppStateData` | `AppState.xml` | 程序运行状态：`WaitToDeleteFiles`、`Stickers`（贴片文件名登记表） |
@@ -113,13 +113,27 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
   由 PropertyChanged.Fody 织入，故普通自动属性赋值即会触发——无需手写存盘调用
 - `Flush()` — 停掉定时器并立即写盘（如 `RootViewModel.OnClose` 中对全部配置）
 - `AutoSave = false` — 临时实例可关闭自动存盘
-- `static Load<T>(filePath)` — 反序列化；文件不存在或解析失败返回 `null`（异常已记入日志），调用方须处理 null
+- `static Load<T>(filePath)` — 反序列化；相对路径按软件目录（`AppPaths.RootDir`）展开；文件不存在或解析失败返回 `null`（异常已记入日志），调用方须处理 null
 - `Save()` 内部加锁并自动创建目录
+- 配置 XML 与 `Image.db` 位于软件目录根；图片/贴片在 `StorePath` 下；日志/崩溃包仍在 `%LocalAppData%`
+
+### 设置界面（SettingsView）
+
+- 入口：主界面菜单栏「帮助」右侧的「设置」按钮；`RootViewModel.OpenSettings()` 以模态 `ShowDialog` 打开。
+- **代码内省生成**：`SettingsMetadataBuilder` 反射 `UserSettingsData` 中所有标了 `[SettingsItem]` 的可读写属性；
+  - `Group` / `Order` 决定分组与顺序，`Unit` 显示单位，`Editor` 指定编辑器（为空则按类型推断）
+  - 支持 `Toggle` / `Number` / `Text` / `Folder` / `File` / `Choice`；数值带 `[Range]` 时显示滑块
+  - `[SettingsPath]` 校验路径格式、能否创建与是否可写，错误显示在行内
+- 窗口由 `SettingsView.xaml` 按 `Editor` 选择 DataTemplate；布尔项使用 HandyControl 的 `ToggleButtonSwitch` 样式。
+- 修改即时写回 `UserSettingsData`，由 `SettingsBase` 防抖存盘。
+- **改 StorePath**：`StorePathMigrator` 复制 `IMG` / `STMP` 到新目录，写配置后 `App.RestartApplication()` 重启；
+  目标已有非空 `IMG` / `STMP` 时拒绝；原目录文件保留。
+- 权限异常统一由 `Tools/PermissionPrompt.cs` 提示（同一进程最多弹一次）。
 
 ### 日志与崩溃上报
 
-- **目录**：`Tools/AppPaths.cs` 统一定义，根目录为 `%LocalAppData%\ImageManager`（安装目录可能不可写），
-  日志在 `Logs\`，崩溃包在 `Crashes\`
+- **目录**：`Tools/AppPaths.cs` 统一定义；日志与崩溃包在 `%LocalAppData%\ImageManager` 下，
+  日志在 `Logs\`，崩溃包在 `Crashes\`；配置 XML 与 `Image.db` 固定在软件目录根（`AppPaths.RootDir`）
 - **日志**：`Logger.Log` 写 Info 及以上等级，文件名为 `{PID}_{yyyy-MM-dd}.log`（按进程、按天），
   多线程写入由静态锁保护；`Logger.GetLogPath(date)` 供打包时定位日志文件
 - **崩溃上报**（仅 Release）：`Log(..., report: true)` 触发 `Report.ReportCrash`，
@@ -143,7 +157,8 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
 
 | 文件 | 用途 |
 |---|---|
-| `AppPaths.cs` | 用户数据目录（日志、崩溃包）路径常量 |
+| `AppPaths.cs` | 软件目录 `RootDir`（配置/数据库/StorePath）与 LocalAppData 日志、崩溃包路径 |
+| `PermissionPrompt.cs` | 配置保存/数据库打开/图片复制的权限异常统一提示（同一进程最多一次） |
 | `Machine.cs` | WMI 读取硬件序列号、OS 名称，生成机器码 |
 | `ServerApi.cs` | 服务端地址、机器心跳、在线人数查询 |
 | `HotKey.cs` | 全局 Win32 热键注册（截图：Ctrl+Shift+Alt+X） |

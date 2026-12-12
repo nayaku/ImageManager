@@ -12,6 +12,7 @@ using StyletIoC;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Application = System.Windows.Application;
@@ -29,6 +30,9 @@ namespace ImageManager.ViewModels
 {
     public class RootViewModel : Screen, IInjectionAware
     {
+        private const int WM_NCLBUTTONDOWN = 0x00A1;
+        private const int WM_NCRBUTTONDOWN = 0x00A4;
+
         private ImageContext _context;
         private IWindowManager _windowManager;
         private IContainer _container;
@@ -52,11 +56,6 @@ namespace ImageManager.ViewModels
             get => UserSettingData.IsHideWhenScreenShoot;
             set => UserSettingData.IsHideWhenScreenShoot = value;
         }
-        public bool RestoreStickerOnStartup
-        {
-            get => UserSettingData.RestoreStickerOnStartup;
-            set => UserSettingData.RestoreStickerOnStartup = value;
-        }
         public bool IsClipboardContainsImage => Clipboard.ContainsImage();
 
         public RootViewModel(IWindowManager windowManager, IContainer container, ImageContext context)
@@ -69,7 +68,9 @@ namespace ImageManager.ViewModels
 
         public void Loaded()
         {
-            var res = !HotKey.Regist((Window)View, HotKey.KeyModifiers.Ctrl | HotKey.KeyModifiers.Shift | HotKey.KeyModifiers.Alt, Key.X, () =>
+            var res = !HotKey.Regist((Window)View,
+                HotKey.KeyModifiers.Ctrl | HotKey.KeyModifiers.Shift | HotKey.KeyModifiers.Alt,
+                Key.X, () =>
             {
                 ScreenShot();
             });
@@ -87,6 +88,24 @@ namespace ImageManager.ViewModels
 
             // 还原或清理贴片
             RestoreOrClearStickers();
+
+            // 注册窗口消息钩子
+            RegisterWndProcHook();
+        }
+
+        private void RegisterWndProcHook()
+        {
+            var source = HwndSource.FromHwnd(new WindowInteropHelper((Window)View).Handle);
+            source?.AddHook((nint hwnd, int msg, nint wParam, nint lParam, ref bool handled) =>
+            {
+                // 点击非客户区（标题栏）时清除搜索栏焦点。
+                // 不标记 handled，拖动、双击、系统菜单等仍交给系统处理。
+                if (msg is WM_NCLBUTTONDOWN or WM_NCRBUTTONDOWN)
+                {
+                    ClearSearchBarFocus();
+                }
+                return 0;
+            });
         }
 
         /// <summary>
@@ -181,7 +200,7 @@ namespace ImageManager.ViewModels
             {
                 // 取消搜索
                 SearchText = string.Empty;
-                ClearSerchBarFocus();
+                ClearSearchBarFocus();
             }
         }
         public void SearchStarted(string searchText)
@@ -272,7 +291,7 @@ namespace ImageManager.ViewModels
             ThemeMode = ThemeMode.System;
             AccentIndex = 0;
         }
-        private void ClearSerchBarFocus()
+        private void ClearSearchBarFocus()
         {
             Keyboard.ClearFocus();
             FocusManager.SetFocusedElement(View, View);
@@ -280,7 +299,7 @@ namespace ImageManager.ViewModels
         public void WindowMouseDown(object sender, MouseButtonEventArgs e)
         {
             // 消除焦点
-            ClearSerchBarFocus();
+            ClearSearchBarFocus();
         }
 
         #region 菜单栏
@@ -289,139 +308,49 @@ namespace ImageManager.ViewModels
             NotifyOfPropertyChange(() => IsClipboardContainsImage);
         }
 
-        /// <summary>
-        /// 添加图片
-        /// </summary>
-        public void AddPictures()
+        public async Task AddPicturesInnerAsync(List<string> dirFiles)
         {
-            var dialog = new OpenFileDialog
+            var addPictureResult = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
             {
-                Multiselect = true
-            };
-            var res = dialog.ShowDialog();
-            if (res == DialogResult.OK)
-            {
-                // 扫描和准备文件
-                AddPicturesInner([.. dialog.FileNames]);
-            }
-        }
-
-        public void DragOver(object sender, DragEventArgs e)
-        {
-            e.Effects = (e.Data.GetDataPresent(DataFormats.FileDrop) ||
-                         e.Data.GetDataPresent(DataFormats.Bitmap) ||
-                         e.Data.GetDataPresent("FileContents"))
-                ? DragDropEffects.Copy
-                : DragDropEffects.None;
-            e.Handled = true;
-        }
-
-        public void Drop(object sender, DragEventArgs e)
-        {
-            if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
-                e.Data.GetData(DataFormats.FileDrop) is string[] paths &&
-                paths.Length > 0)
-            {
-                AddPicturesInner([.. paths]);
-            }
-            else if (e.Data.GetDataPresent(DataFormats.Bitmap) &&
-                     e.Data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
-            {
-                var tempFile = Path.GetTempFileName();
-                using (var fileStream = new FileStream(tempFile, FileMode.Create))
-                {
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                    encoder.Save(fileStream);
-                }
-                AddPicturesInner([tempFile]);
-            }
-            else if (e.Data.GetDataPresent("FileContents"))
-            {
-                var tempFile = VirtualFileHelper.SaveVirtualFileToDisk(e.Data);
-                if (tempFile.Length > 0)
-                    AddPicturesInner([.. tempFile]);
-            }
-        }
-
-        public void AddPicturesInner(List<string> dirFiles)
-        {
-            var addImageProgressViewModelWrap = new AddImageProgressViewModelWrap(
-                    dirFiles, AddPictureSuccess);
-            _container.BuildUpEx(addImageProgressViewModelWrap);
-            _windowManager.ShowWindow(addImageProgressViewModelWrap.ProgressViewModel);
-        }
-
-        /// <summary>
-        /// 添加文件夹
-        /// </summary>
-        public void AddFolders()
-        {
-            var dialog = new FolderBrowserDialog();
-            var result = dialog.ShowDialog();
-            if (result == DialogResult.OK)
-            {
-                // 扫描和准备文件
-                var addImageProgressViewModelWrap = new AddImageProgressViewModelWrap(
-                                       new List<string>() { dialog.SelectedPath }, AddPictureSuccess);
-                _container.BuildUpEx(addImageProgressViewModelWrap);
-                _windowManager.ShowWindow(addImageProgressViewModelWrap.ProgressViewModel);
-            }
-        }
-
-        public void AddClipboardImage()
-        {
-            if (Clipboard.ContainsImage())
-            {
-                var image = Clipboard.GetImage();
-                if (image != null)
-                {
-                    // 保存到临时文件
-                    var tempFile = Path.GetTempFileName();
-                    using (var fileStream = new FileStream(tempFile, FileMode.Create))
-                    {
-                        var encoder = new PngBitmapEncoder();
-                        encoder.Frames.Add(BitmapFrame.Create(image));
-                        encoder.Save(fileStream);
-                    }
-                    AddPicturesInner([tempFile]);
-                }
-            }
-        }
-
-        public void StickClipboardImage()
-        {
-            if (Clipboard.ContainsImage())
-            {
-                var image = Clipboard.GetImage();
-                if (image != null)
-                {
-                    var bitmap = ImageUtility.ImageSourceToBitmap(image);
-                    var stickerViewModel = new StickerViewModel(bitmap);
-                    _windowManager.ShowWindow(stickerViewModel);
-                }
-            }
-        }
-
-        /// <summary>
-        /// 导入数据库
-        /// </summary>
-        public void ImportData()
-        {
-            // 选择要导入的文件
-            var dialog = new OpenFileDialog
-            {
-                Filter = "数据库文件|*" + PictureDataArchive.Extension,
-                Multiselect = true,
-            };
-            var result = dialog.ShowDialog();
-            if (result == DialogResult.OK)
-            {
-                var addImageProgressViewModel = new AddImageProgressViewModelWrap(
-                                       new List<string>(dialog.FileNames), AddPictureSuccess);
-                _container.BuildUpEx(addImageProgressViewModel);
-                _windowManager.ShowWindow(addImageProgressViewModel.ProgressViewModel);
-            }
+                using var context = _container.Get<ImageContext>();
+                var addPictureProcessor = new AddPictureProcessor(UserSettingData, context);
+                return addPictureProcessor.Process(dirFiles, progress, cancellationToken);
+            });
+            if (addPictureResult == null)
+                return;
+            var (pictures, notPictureNum, errorNum, archiveNum) = addPictureResult.Value;
+            // 准备完成，等待用户选择需要添加的图片
+            var samePictureNum = pictures.Count(p => p.SamePicture?.Count > 0);
+            var similarPictureNum = pictures.Count(p => p.SimilarPictures?.Count > 0);
+            var message = $"共扫描到{pictures.Count}张图片（来自{archiveNum}个图库文件），" +
+                $"跳过{notPictureNum}个非图片文件和{errorNum}个处理失败的文件；" +
+                $"其中重复{samePictureNum}张、相似{similarPictureNum}张。";
+            var addImageViewModel = new AddImageViewModel(pictures, message, AddPictureSuccess, _context);
+            _container.BuildUpEx(addImageViewModel);
+            _windowManager.ShowWindow(addImageViewModel);
+            //var progressViewModel = new ProgressViewModel((progress, cancellationToken) =>
+            //{
+            //    using var context = _container.Get<ImageContext>();
+            //    var addPictureProcessor = new AddPictureProcessor(UserSettingData, context);
+            //    var addPictureResult = addPictureProcessor.Process(dirFiles, progress, cancellationToken);
+            //    if (cancellationToken.IsCancellationRequested)
+            //        return;
+            //    var (pictures, notPictureNum, errorNum, archiveNum) = addPictureResult!.Value;
+            //    // 准备完成，等待用户选择需要添加的图片
+            //    var samePictureNum = pictures.Count(p => p.SamePicture?.Count > 0);
+            //    var similarPictureNum = pictures.Count(p => p.SimilarPictures?.Count > 0);
+            //    var message = $"共扫描到{pictures.Count}张图片（来自{archiveNum}个图库文件），" +
+            //        $"跳过{notPictureNum}个非图片文件和{errorNum}个处理失败的文件；" +
+            //        $"其中重复{samePictureNum}张、相似{similarPictureNum}张。";
+            //    var addImageViewModel = new AddImageViewModel(pictures, message, AddPictureSuccess);
+            //    _container.BuildUpEx(addImageViewModel);
+            //    Execute.OnUIThread(() =>
+            //    {
+            //        _windowManager.ShowWindow(addImageViewModel);
+            //    });
+            //});
+            //_container.BuildUpEx(progressViewModel);
+            //_windowManager.ShowWindow(progressViewModel);
         }
 
         private void AddPictureSuccess(object? sender, int pictureNum)
@@ -447,6 +376,171 @@ namespace ImageManager.ViewModels
         }
 
         /// <summary>
+        /// 添加图片
+        /// </summary>
+        public void AddPictures()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Multiselect = true
+            };
+            var res = dialog.ShowDialog();
+            if (res != DialogResult.OK)
+            {
+                return;
+            }
+            // 扫描和准备文件
+            AddPicturesInnerAsync([.. dialog.FileNames]);
+        }
+
+        public void DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = (e.Data.GetDataPresent(DataFormats.FileDrop) ||
+                         e.Data.GetDataPresent(DataFormats.Bitmap) ||
+                         e.Data.GetDataPresent("FileContents"))
+                ? DragDropEffects.Copy
+                : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        public void Drop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+                e.Data.GetData(DataFormats.FileDrop) is string[] paths &&
+                paths.Length > 0)
+            {
+                AddPicturesInnerAsync([.. paths]);
+            }
+            else if (e.Data.GetDataPresent(DataFormats.Bitmap) &&
+                     e.Data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
+            {
+                var tempFile = Path.GetTempFileName();
+                using (var fileStream = new FileStream(tempFile, FileMode.Create))
+                {
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    encoder.Save(fileStream);
+                }
+                AddPicturesInnerAsync([tempFile]);
+            }
+            else if (e.Data.GetDataPresent("FileContents"))
+            {
+                var tempFile = VirtualFileHelper.SaveVirtualFileToDisk(e.Data);
+                if (tempFile.Length > 0)
+                    AddPicturesInnerAsync([.. tempFile]);
+            }
+        }
+
+        /// <summary>
+        /// 添加文件夹
+        /// </summary>
+        public void AddFolders()
+        {
+            var dialog = new FolderBrowserDialog();
+            var result = dialog.ShowDialog();
+            if (result == DialogResult.OK)
+            {
+                // 扫描和准备文件
+                AddPicturesInnerAsync([dialog.SelectedPath]);
+                //var addImageProgressViewModelWrap = new ProgressViewModelWrap_AddImage(
+                //                       new List<string>() { dialog.SelectedPath }, AddPictureSuccess);
+                //_container.BuildUpEx(addImageProgressViewModelWrap);
+                //_windowManager.ShowWindow(addImageProgressViewModelWrap.ProgressViewModel);
+            }
+        }
+
+        private static BitmapSource? GetImageFromClipboard()
+        {
+            if (!Clipboard.ContainsImage())
+            {
+                return null;
+            }
+            var image = Clipboard.GetImage();
+            if (image == null)
+            {
+                return null;
+            }
+            return image;
+        }
+
+        public void AddClipboardImage()
+        {
+            var image = GetImageFromClipboard();
+            if (image == null)
+                return;
+            // 保存到临时文件
+            var tempFile = Path.GetTempFileName();
+            using (var fileStream = new FileStream(tempFile, FileMode.Create))
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                encoder.Save(fileStream);
+            }
+            AddPicturesInnerAsync([tempFile]);
+        }
+
+        public void StickClipboardImage()
+        {
+            var image = GetImageFromClipboard();
+            if (image == null)
+                return;
+            var bitmap = ImageUtility.ImageSourceToBitmap(image);
+            var stickerViewModel = new StickerViewModel(bitmap);
+            _windowManager.ShowWindow(stickerViewModel);
+        }
+
+        /// <summary>
+        /// 导入数据库
+        /// </summary>
+        public void ImportData()
+        {
+            // 选择要导入的文件
+            var dialog = new OpenFileDialog
+            {
+                Filter = "数据库文件|*" + PictureDataArchive.Extension,
+                Multiselect = true,
+            };
+            var result = dialog.ShowDialog();
+            if (result != DialogResult.OK)
+            {
+                return;
+            }
+
+            AddPicturesInnerAsync([.. dialog.FileNames]);
+        }
+
+        private async void ExportDataAsync(string dataFilePath)
+        {
+            var ret = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
+            {
+                using var context = _container.Get<ImageContext>();
+                var pictureDataArchive = new PictureDataArchive(UserSettingData, context, dataFilePath);
+                pictureDataArchive.Save(context.Pictures, progress, cancellationToken);
+                return true;
+            });
+            if (!ret)
+                return;
+            var growlInfo = new GrowlInfo()
+            {
+                ConfirmStr = "打开输出目录",
+                CancelStr = "取消",
+                Message = $"导出成功，是否立刻打开输出目录？",
+                ActionBeforeClose = isConfirmed =>
+                {
+                    if (isConfirmed)
+                    {
+                        // 打开输出目录
+                        System.Diagnostics.Process.Start("explorer.exe", "/select," + dataFilePath);
+                    }
+                    return true;
+
+                },
+                Token = "RootViewMessage"
+            };
+            Growl.Ask(growlInfo);
+        }
+
+        /// <summary>
         /// 导出数据库
         /// </summary>
         public void ExportData()
@@ -457,13 +551,11 @@ namespace ImageManager.ViewModels
                 Filter = "数据库文件|*" + PictureDataArchive.Extension,
             };
             var result = dialog.ShowDialog();
-            if (result == DialogResult.OK)
+            if (result != DialogResult.OK)
             {
-                var exportImageProgressViewModelWrap = new ExportImageProgressViewModelWrap(
-                    _context.Pictures.ToList(), dialog.FileName);
-                _container.BuildUpEx(exportImageProgressViewModelWrap);
-                _windowManager.ShowWindow(exportImageProgressViewModelWrap.ProgressViewModel);
+                return;
             }
+            ExportDataAsync(dialog.FileName);
         }
 
         /// <summary>
@@ -505,6 +597,16 @@ namespace ImageManager.ViewModels
         {
             var aboutViewModel = new AboutViewModel();
             _windowManager.ShowWindow(aboutViewModel);
+        }
+
+        /// <summary>
+        /// 打开设置窗口。
+        /// </summary>
+        public void OpenSettings()
+        {
+            var settingsViewModel = new SettingsViewModel();
+            _container.BuildUpEx(settingsViewModel);
+            _windowManager.ShowWindow(settingsViewModel);
         }
         #endregion
 
