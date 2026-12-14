@@ -71,7 +71,7 @@ namespace ImageManager.Tools
                 Top = top;
 
                 // 释放设备上下文
-                _ = DeleteDC(hdc);
+                DeleteDC(hdc);
             }
         }
         #region PInvoke Structures and Methods

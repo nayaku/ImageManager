@@ -61,7 +61,7 @@ namespace ImageManager.Settings
                             return Error("目录不存在");
                         }
 
-                        _ = Directory.CreateDirectory(text);
+                        Directory.CreateDirectory(text);
                     }
                 }
                 else
@@ -81,7 +81,7 @@ namespace ImageManager.Settings
                     {
                         if (!Directory.Exists(parent))
                         {
-                            _ = Directory.CreateDirectory(parent);
+                            Directory.CreateDirectory(parent);
                         }
                     }
                 }

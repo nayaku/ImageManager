@@ -15,8 +15,8 @@ namespace ImageManager
         protected override void ConfigureIoC(IStyletIoCBuilder builder)
         {
             UserSettingsData userSettingData = UserSettingsData.Default;
-            _ = builder.Bind<UserSettingsData>().ToInstance(userSettingData);
-            _ = builder.Bind<TempStateData>().ToInstance(TempStateData.Default);
+            builder.Bind<UserSettingsData>().ToInstance(userSettingData);
+            builder.Bind<TempStateData>().ToInstance(TempStateData.Default);
 
             // 准备数据库
             using ImageContext context = new();
@@ -26,12 +26,12 @@ namespace ImageManager
                 migrator.MigrateEx(migration, context);
             }
             // 为每个窗体都配置一个DB上下文
-            _ = builder.Bind<ImageContext>()
+            builder.Bind<ImageContext>()
                 .ToFactory(container => new ImageContext());
 
 
             // 清理
-            _ = Task.Run(() =>
+            Task.Run(() =>
             {
                 // 解决SQLite并发处理的问题
                 using ImageContext context = new();
@@ -60,7 +60,7 @@ namespace ImageManager
                 {
                     List<Label> labels = context.Labels.Where(x => x.Num == 0).ToList();
                     context.Labels.RemoveRange(labels);
-                    _ = context.SaveChanges();
+                    context.SaveChanges();
                 }
             });
         }

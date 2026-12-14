@@ -88,7 +88,7 @@ namespace ImageManager
             string? exePath = Environment.ProcessPath;
             if (exePath == null)
             {
-                _ = MessageBox.Show("无法获取程序路径，请手动重新启动程序。", "设置",
+                MessageBox.Show("无法获取程序路径，请手动重新启动程序。", "设置",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -108,7 +108,7 @@ namespace ImageManager
 
             try
             {
-                _ = Process.Start(new ProcessStartInfo
+                Process.Start(new ProcessStartInfo
                 {
                     FileName = exePath,
                     WorkingDirectory = AppContext.BaseDirectory,
@@ -117,7 +117,7 @@ namespace ImageManager
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"重启失败，请手动重新启动程序。\n{ex.Message}", "设置",
+                MessageBox.Show($"重启失败，请手动重新启动程序。\n{ex.Message}", "设置",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -132,7 +132,7 @@ namespace ImageManager
             ScreenShotWindow.Instance?.Close();
             // 之后紧接着 Shutdown，须同步上报
             LoggerFactory.GetLogger(nameof(App)).Log(LogLevel.Fatal, exception: e, report: true, waitReport: true);
-            _ = MessageBox.Show("我们很抱歉，当前应用程序遇到一些问题，该操作已经终止。我们将会上传错误日志以便开发人员解决问题。\n错误信息：" +
+            MessageBox.Show("我们很抱歉，当前应用程序遇到一些问题，该操作已经终止。我们将会上传错误日志以便开发人员解决问题。\n错误信息：" +
                 e.Message, "意外的操作", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -141,7 +141,7 @@ namespace ImageManager
             // 关闭截图窗口
             ScreenShotWindow.Instance?.Close();
             LoggerFactory.GetLogger(nameof(App)).Log(LogLevel.Fatal, exception: e.Exception, report: true);
-            _ = MessageBox.Show("我们很抱歉，当前应用程序遇到一些问题，该操作已经终止。我们将会上传错误日志以便开发人员解决问题。\n错误信息：" +
+            MessageBox.Show("我们很抱歉，当前应用程序遇到一些问题，该操作已经终止。我们将会上传错误日志以便开发人员解决问题。\n错误信息：" +
                 e.Exception.Message, "意外的操作", MessageBoxButton.OK, MessageBoxImage.Information);
             e.Handled = true;
         }
@@ -153,7 +153,7 @@ namespace ImageManager
             Exception ex = (Exception)e.ExceptionObject;
             // 进程即将退出，须同步上报
             LoggerFactory.GetLogger(nameof(App)).Log(LogLevel.Fatal, exception: ex, report: true, waitReport: true);
-            _ = MessageBox.Show("我们很抱歉，当前应用程序遇到一些问题，该操作已经终止。我们将会上传错误日志以便开发人员解决问题。\n错误信息：" +
+            MessageBox.Show("我们很抱歉，当前应用程序遇到一些问题，该操作已经终止。我们将会上传错误日志以便开发人员解决问题。\n错误信息：" +
                 ex.Message, "意外的操作", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 

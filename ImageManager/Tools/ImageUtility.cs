@@ -98,7 +98,7 @@ namespace ImageManager.Tools
             using (MemoryStream stream = new())
             {
                 bitmapEncoder.Save(stream);
-                _ = stream.Seek(0, SeekOrigin.Begin);
+                stream.Seek(0, SeekOrigin.Begin);
 
                 bitmapImage.BeginInit();
                 bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
@@ -232,7 +232,7 @@ namespace ImageManager.Tools
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"图片压缩异常{ex.Message}");
+                MessageBox.Show($"图片压缩异常{ex.Message}");
                 return null;
             }
         }

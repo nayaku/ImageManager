@@ -27,7 +27,7 @@ namespace ImageManager.ViewModels
             }
             else
             {
-                _ = SelectedLabels.Remove(SelectedLabels.Single(l => l.Name == tag.Content.ToString()));
+                SelectedLabels.Remove(SelectedLabels.Single(l => l.Name == tag.Content.ToString()));
             }
         }
 

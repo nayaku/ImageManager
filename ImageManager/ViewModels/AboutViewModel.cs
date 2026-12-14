@@ -22,7 +22,7 @@ namespace ImageManager.ViewModels
 
         public void OpenProjectHome()
         {
-            _ = System.Diagnostics.Process.Start("explorer.exe", "https://github.com/nayaku/ImageManager");
+            System.Diagnostics.Process.Start("explorer.exe", "https://github.com/nayaku/ImageManager");
         }
 
     }

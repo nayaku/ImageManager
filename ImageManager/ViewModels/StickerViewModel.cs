@@ -163,7 +163,7 @@ namespace ImageManager.ViewModels
             if (_canZoomInInitially)
             {
                 StickerView view = (StickerView)View;
-                _ = view.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+                view.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
                 {
                     double actualHeight = view.StickerImage.ActualHeight;
                     double actualWidth = view.StickerImage.ActualWidth;
@@ -199,7 +199,7 @@ namespace ImageManager.ViewModels
         public void CloseWindow()
         {
             // 用户主动关闭单张贴片：移出清单
-            _ = UserSettingsData.Default.Stickers.Remove(StickerState.ImageFileName);
+            UserSettingsData.Default.Stickers.Remove(StickerState.ImageFileName);
             RequestClose();
         }
 
@@ -218,7 +218,7 @@ namespace ImageManager.ViewModels
             catch (ExternalException ex)
             {
                 _logger.Error($"{ex.Message}，剪贴板占用者：{ImageClipboardHelper.GetClipboardOpener()}");
-                _ = MessageBox.Show($"复制图片到剪贴板失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"复制图片到剪贴板失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -284,7 +284,7 @@ namespace ImageManager.ViewModels
             }
             // 图片已落盘到 STMP，直接复用，无需再写临时文件
             RootViewModel? rootViewModel = (Application.Current.MainWindow as Window)?.DataContext as RootViewModel;
-            _ = (rootViewModel?.AddPicturesInnerAsync([ImageFilePath]));
+            rootViewModel?.AddPicturesInnerAsync([ImageFilePath]);
         }
 
         public void FocusAndExpand()
@@ -295,7 +295,7 @@ namespace ImageManager.ViewModels
             }
 
             StickerView view = (StickerView)View;
-            _ = view.Activate();
+            view.Activate();
         }
 
         // ── 内部辅助 ────────────────────────────────
@@ -351,7 +351,7 @@ namespace ImageManager.ViewModels
             StickerState.FoldOffsetY = clickInWindow.Y - (bbH / 2);
             double newLeft = StickerState.Left + StickerState.FoldOffsetX;
             double newTop = StickerState.Top + StickerState.FoldOffsetY;
-            _ = view.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            view.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
             {
                 StickerState.Left = newLeft;
                 StickerState.Top = newTop;
@@ -362,7 +362,7 @@ namespace ImageManager.ViewModels
         private void Expand()
         {
             StickerView view = (StickerView)View;
-            _ = view.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            view.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
             {
                 ImageSource = _originalImageSource;
                 StickerState.IsFolded = false;

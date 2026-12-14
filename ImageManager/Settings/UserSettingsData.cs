@@ -153,7 +153,7 @@ namespace ImageManager.Settings
                          ImageFolderPath, TempFolderPath, StickerFolderPath
                      })
             {
-                _ = Directory.CreateDirectory(directory);
+                Directory.CreateDirectory(directory);
             }
         }
 

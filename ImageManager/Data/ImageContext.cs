@@ -14,17 +14,17 @@ namespace ImageManager.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            _ = modelBuilder.Entity<Picture>()
+            modelBuilder.Entity<Picture>()
                 .HasMany(p => p.Labels)
                 .WithMany();
-            _ = modelBuilder.Entity<Picture>()
+            modelBuilder.Entity<Picture>()
                 .Property(p => p.AddTime)
                 .HasDefaultValueSql("datetime('now','localtime')");
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            _ = optionsBuilder
+            optionsBuilder
                 .UseLazyLoadingProxies()
                 .UseSqlite("Data Source=Image.db");
         }
