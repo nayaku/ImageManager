@@ -69,9 +69,9 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
 - **落盘**：创建贴片时图片即写入 `StorePath\STMP`（默认 `SD\STMP`；图库来源用 `File.Copy` 保留原格式，截图/剪贴板编码为 PNG，文件名为 GUID）。`AddToDatabase()` 直接复用该 STMP 文件回存图库
 - **状态持久化**：每张贴片一个独立的 `STMP\{GUID}.xml`，由 `StickerStateData`（继承 `SettingsBase`）自行防抖存盘——
   任意属性变更即触发，无轮询、无状态比对。窗口坐标由 XAML 双向绑定（`Left/Top` `Mode=TwoWay`）直接写入 state。
-  `AppStateData.Stickers` 仅是一份 `ObservableCollection<string>` 文件名登记表，不含状态数据。
+  `UserSettingsData.Stickers` 仅是一份 `ObservableCollection<string>` 文件名登记表，不含状态数据。
   状态只保存 DPI 无关量（缩放因子、源像素裁剪、DIP 坐标）
-- **启动还原**：在设置窗口开启「启动时还原上次打开的贴片」（`RestoreStickerOnStartup`）后，`RootViewModel.RestoreOrClearStickers()`
+- **启动还原**：在设置窗口开启「启动时还原贴片」（`RestoreStickerOnStartup`）后，`RootViewModel.RestoreOrClearStickers()`
   遍历登记表逐个 `SettingsBase.Load<StickerStateData>` 重建贴片，剔除图片或 xml 缺失的残留登记，并删除未被引用的 STMP 孤儿文件；
   未开启则清空登记表与 STMP 全部文件。关闭单张贴片只移出登记表，其 STMP 文件留待下次启动作为孤儿清理
 - 四种构造：`StickerViewModel(string imagePath)`（来自图库文件，`IsFromDatabase=true`，允许初始缩放）/ `StickerViewModel(Bitmap)`（剪贴板，允许初始缩放）/ `StickerViewModel(Bitmap, Point)`（截图，落点为 `initPoint`，不做初始缩放）/ `StickerViewModel(StickerStateData)`（启动还原，从 STMP 已有文件加载、不复制）
@@ -86,54 +86,74 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
 
 ### 数据层
 
-- **ImageContext.cs** — EF Core `DbContext`，使用 SQLite（数据库文件固定为软件目录下的 `Image.db`）；通过 EF 代理实现懒加载
+- **ImageContext.cs** — EF Core `DbContext`，使用 SQLite（连接串 `Data Source=Image.db`，相对当前工作目录）；通过 EF 代理实现懒加载
 - **Data/Model/** — `Picture`（图片记录，含 MD5 和感知哈希）、`Label`（标签），多对多关系
-- **PictureFactory.cs** — 图片导入处理：格式识别、MD5 哈希、感知哈希（Shipwreck.Phash）、缩略图生成
-- **PictureDataArchive.cs** — 自定义图库归档格式 `.pdaf`（Magic `PDAF`）：`Save` / `Load` 实现整库的导入/导出，并通过 `ProgressChanged` 事件汇报进度（对应 `ExportImageProgressViewModelWrap` 等 VM）
+- **PictureFactory.cs** — 单张图片处理：格式识别、MD5 哈希、感知哈希（Shipwreck.Phash）、缩略图生成
+- **AddPictureProcessor.cs** — 批量添加：收集拖入/选中的文件与目录下的文件，逐个交给 `PictureFactory`，
+  遇到 `.pdaf` 则调 `PictureDataArchive.Load`；返回 `AddPictureProcessorResult`（图片列表与非图片 / 出错 / 归档计数）
+- **PictureDataArchive.cs** — 自定义图库归档格式 `.pdaf`（Magic `PDAF`）：`Save` / `Load` 实现整库的导出/导入，
+  进度通过 `ProcessProgress` 参数汇报（见下方"进度窗口"）
 - **Migrations/** — EF Core 代码优先迁移；新建 Schema 变更需执行 `dotnet ef migrations add <Name>`。`MigrationCustom.cs` / `MigratorEx.cs` 为自定义迁移逻辑（标准 EF 迁移之外的数据/结构修补）
 
 ### 配置持久化
 
-配置类全部位于 `Settings/`（命名空间 `ImageManager.Settings`），均为 XML 文件（非 SQLite），按用途拆分：
+配置类全部位于 `Settings/`（命名空间 `ImageManager.Settings`），持久化为 XML 文件（非 SQLite）：
 
 | 类 | 文件 | 内容 |
 |---|---|---|
-| `UserSettingsData` | `UserSettings.xml` | 用户可调设置：存储路径（`StorePath` 及派生的 `ImageFolderPath` / `TempFolderPath` / `StickerFolderPath`）、`RestoreStickerOnStartup`、`ClearUnUsedLabel`、`ThumbnailWidth`、`EnableSimilarPictureCheck`、`SimilarityThreshold`、`IsHideWhenScreenShoot`；用 `[SettingsItem]`（`Group` / `Order` / `Unit` / `Editor`）标注展示信息，数值项另用 `[Range]`，`StorePath` 用 `[SettingsPath]` 校验；构造/加载后自动创建 IMG/TMP/STMP 目录 |
-| `ViewSettingsData` | `ViewSettings.xml` | 界面状态：主题模式（`ThemeMode`：明 / 暗 / 跟随系统，默认跟随系统）、强调色序号（`AccentIndex`）、卡片宽度、排序（`OrderByEnum`）、升降序、分组 |
-| `ConfigurationData` | `Configuration.xml` | 内部参数：`FirstLoadPictureNum`、`TakePictureNumOneTime` |
-| `AppStateData` | `AppState.xml` | 程序运行状态：`WaitToDeleteFiles`、`Stickers`（贴片文件名登记表） |
+| `UserSettingsData` | `UserSettings.xml` | **全部**持久化配置都在这一个类里：<br>• 设置界面可见项（标了 `[SettingsItem]`）：`StorePath`、`RestoreStickerOnStartup`、`ClearUnUsedLabel`、`IsHideWhenScreenShoot`、`ThumbnailWidth`、`EnableSimilarPictureCheck`、`SimilarityThreshold`<br>• 界面状态：`ThemeMode`（默认跟随系统）、`AccentIndex`、`CardWidth`、`OrderBy`（`OrderByEnum`）、`IsDesc`、`IsGroup`<br>• 内部参数：`FirstLoadPictureNum`、`TakePictureNumOneTime`<br>• 运行状态：`WaitToDeleteFiles`、`Stickers`（贴片文件名登记表）<br>派生只读路径 `ImageFolderPath` / `TempFolderPath` / `StickerFolderPath`（`StorePath` 下的 IMG / TMP / STMP），构造/加载后 `EnsureDirectories()` 自动创建 |
 | `StickerStateData` | `STMP\{GUID}.xml` | 单张贴片状态，详见"贴纸（Sticker）" |
+| `TempStateData` | 不落盘 | 进程内临时状态（`IsMigrating`），继承 `PropertyChangedBase` 而非 `SettingsBase` |
 
-前四个类各有 `static Default` 单例，并在 `Bootstrapper` 中以 `ToInstance` 注册进 IoC，VM 通过 `[Inject]` 获取。
+`UserSettingsData` 与 `TempStateData` 各有 `static Default` 单例，在 `Bootstrapper` 中以 `ToInstance` 注册进 IoC，VM 通过 `[Inject]` 获取。
+新增配置项直接加到 `UserSettingsData`；需要出现在设置界面就标 `[SettingsItem]`，否则只是普通属性。
 
-`SettingsBase.cs` 是所有配置类的基类。新增配置类照此约定即可自动获得存盘能力：
+`SettingsBase.cs` 是可持久化配置类的基类。新增配置类照此约定即可自动获得存盘能力：
 
 - 继承 `SettingsBase : PropertyChangedBase`，重写 `abstract string FilePath`（只读属性不会被序列化；若可写则须标 `[XmlIgnore]`），并提供 `static Default => Load<T>(...) ?? new T()` 单例
 - **自动防抖存盘**：`OnPropertyChanged` 触发 800ms 单次 `Timer`，期间的连续变更合并为一次写盘。
   由 PropertyChanged.Fody 织入，故普通自动属性赋值即会触发——无需手写存盘调用
-- `Flush()` — 停掉定时器并立即写盘（如 `RootViewModel.OnClose` 中对全部配置）
+- `Flush()` — 停掉定时器并立即写盘（如 `RootViewModel.OnClose`、主题/强调色切换后）
 - `AutoSave = false` — 临时实例可关闭自动存盘
-- `static Load<T>(filePath)` — 反序列化；相对路径按软件目录（`AppPaths.RootDir`）展开；文件不存在或解析失败返回 `null`（异常已记入日志），调用方须处理 null
+- `static Load<T>(filePath)` — 反序列化；文件不存在或解析失败返回 `null`（异常已记入日志），调用方须处理 null
 - `Save()` 内部加锁并自动创建目录
-- 配置 XML 与 `Image.db` 位于软件目录根；图片/贴片在 `StorePath` 下；日志/崩溃包仍在 `%LocalAppData%`
+- **路径基准**：`UserSettings.xml`、`Image.db`、默认 `StorePath`（`SD`）都是相对路径，按**当前工作目录**解析，
+  并不会自动拼 `AppPaths.RootDir`；正常启动与 `App.RestartApplication()`（显式设 `WorkingDirectory`）时即软件目录。
+  日志/崩溃包在 `%LocalAppData%`
 
 ### 设置界面（SettingsView）
 
-- 入口：主界面菜单栏「帮助」右侧的「设置」按钮；`RootViewModel.OpenSettings()` 以模态 `ShowDialog` 打开。
-- **代码内省生成**：`SettingsMetadataBuilder` 反射 `UserSettingsData` 中所有标了 `[SettingsItem]` 的可读写属性；
-  - `Group` / `Order` 决定分组与顺序，`Unit` 显示单位，`Editor` 指定编辑器（为空则按类型推断）
-  - 支持 `Toggle` / `Number` / `Text` / `Folder` / `File` / `Choice`；数值带 `[Range]` 时显示滑块
-  - `[SettingsPath]` 校验路径格式、能否创建与是否可写，错误显示在行内
-- 窗口由 `SettingsView.xaml` 按 `Editor` 选择 DataTemplate；布尔项使用 HandyControl 的 `ToggleButtonSwitch` 样式。
-- 修改即时写回 `UserSettingsData`，由 `SettingsBase` 防抖存盘。
-- **改 StorePath**：`StorePathMigrator` 复制 `IMG` / `STMP` 到新目录，写配置后 `App.RestartApplication()` 重启；
-  目标已有非空 `IMG` / `STMP` 时拒绝；原目录文件保留。
-- 权限异常统一由 `Tools/PermissionPrompt.cs` 提示（同一进程最多弹一次）。
+- 入口：主界面菜单栏「帮助」右侧的「设置」；`RootViewModel.OpenSettings()` 用 `ShowWindow` 打开（非模态）。
+- **反射生成**：`SettingsViewModel.GenerateItems()` 反射 `UserSettingsData` 中标了 `[SettingsItem]` 的公共属性，
+  按 `Order`、声明顺序排序后按 `Group` 分组（无分组归入「常规」），每项一个 `SettingsItemViewModel`
+- **`[SettingsItem(displayName, description)]`**（`SettingsAttribute.cs`）的可选参数：
+  - `Group` / `Order` / `Unit`：分组、排序、单位
+  - `Editor`：编辑器，`Auto` 时按类型推断（bool→`Toggle`，数值→`Number`，枚举→`Choice`，带 `[FilePath]` 的 string→`Folder`/`File`，其余→`Text`）
+  - `AlertMessage` / `NoticeTitle`：修改前弹确认框，取消则不改
+  - `OnValueChange`：值变更前调用的**静态方法名**，签名须符合 `OnValueChangeFunc`；返回 `false` 则拒绝修改并弹出 `errorMessage`
+  - `NeedRestart`：修改成功后提示并调用 `App.RestartApplication()`
+- 校验：数值用 `[Range]`（同时决定滑块范围与范围提示），路径用 `[FilePath(SettingsPathKind.Folder)]`（或 `File`）
+  （`FilePathAttribute.cs`：非空、无非法字符、类型匹配、目录可创建），错误显示在行内 `ErrorMessage`
+- `SettingsView.xaml` 目前只有 `Toggle`（`ToggleButtonSwitch`）、`Number`（滑块 + 数字框）、`Folder`（路径框 + 更改 + 打开）、
+  `Text` 四种模板；`File` / `Choice` 会退回 `Text` 模板，用到时需补模板。文本框用 `TextBoxHelper.UpdateOnEnter` 回车提交
+- 写值流程（`SettingsItemViewModel.UpdateValue`）：校验 → 路径经 `AppPaths.ResolvePath` 转换（软件目录内存相对路径）→
+  `AlertMessage` 确认 → `OnValueChange`（在进度窗口中执行）→ 写属性并 `Flush()` → `NeedRestart` 则重启
+- **改 StorePath**：`OnStorePathChange` → `Tools/FolderMigrator.Copy` 把旧 `StorePath` 整个目录递归复制到新目录，成功后重启；原目录文件保留。
+  拒绝的情况：新旧相同、新目录在旧目录内部、目标目录非空、目标不可写、磁盘空间不足（按簇大小估算并预留 50MB）
+
+### 进度窗口（ProgressViewModel）
+
+耗时操作统一用 `ProgressViewModel.RunAsync(windowManager, (progress, token) => ...)`：弹出进度窗口，
+在 `Task.Run` 中执行委托并返回其结果，结束后自动关闭窗口；用户关窗即触发取消（`CancellationToken`）。
+
+- 进度类型是 `ProcessProgress.cs` 中的全局别名：`ProcessProgress = IProgress<(double progress, string text)>`，
+  `progress` 取 0–100；`Progress<T>` 在 UI 线程创建，回调自动切回 UI
+- 现有调用方：添加图片（`AddPictureProcessor`）、导出图库（`PictureDataArchive.Save`）、设置项 `OnValueChange`（如存储路径迁移）
 
 ### 日志与崩溃上报
 
 - **目录**：`Tools/AppPaths.cs` 统一定义；日志与崩溃包在 `%LocalAppData%\ImageManager` 下，
-  日志在 `Logs\`，崩溃包在 `Crashes\`；配置 XML 与 `Image.db` 固定在软件目录根（`AppPaths.RootDir`）
+  日志在 `Logs\`，崩溃包在 `Crashes\`
 - **日志**：`Logger.Log` 写 Info 及以上等级，文件名为 `{PID}_{yyyy-MM-dd}.log`（按进程、按天），
   多线程写入由静态锁保护；`Logger.GetLogPath(date)` 供打包时定位日志文件
 - **崩溃上报**（仅 Release）：`Log(..., report: true)` 触发 `Report.ReportCrash`，
@@ -157,8 +177,10 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
 
 | 文件 | 用途 |
 |---|---|
-| `AppPaths.cs` | 软件目录 `RootDir`（配置/数据库/StorePath）与 LocalAppData 日志、崩溃包路径 |
-| `PermissionPrompt.cs` | 配置保存/数据库打开/图片复制的权限异常统一提示（同一进程最多一次） |
+| `AppPaths.cs` | 软件目录 `RootDir`、LocalAppData 日志/崩溃包路径；`ResolvePath()` 把软件目录内的路径转成相对路径 |
+| `FolderMigrator.cs` | 存储路径迁移：校验目标、估算磁盘空间、带进度递归复制 |
+| `ReadableSizeTool.cs` | 字节数转可读大小（KB / MB / GB） |
+| `StringArrayExtensions.cs` | `string[].StartsWith(prefix)`，按路径段判断目录包含关系 |
 | `Machine.cs` | WMI 读取硬件序列号、OS 名称，生成机器码 |
 | `ServerApi.cs` | 服务端地址、机器心跳、在线人数查询 |
 | `HotKey.cs` | 全局 Win32 热键注册（截图：Ctrl+Shift+Alt+X） |
@@ -167,12 +189,13 @@ dotnet publish ImageManager/ImageManager.csproj -c Release
 | `VirtualFileHelper.cs` | 通过 COM `IDataObject` 将拖入的虚拟文件落盘到临时目录 |
 | `Helper/ImageClipboardHelper.cs` | 复制图片到剪贴板（仅写 PNG，保留透明）；`GetClipboardOpener()` 查询剪贴板占用进程，复制失败（`ExternalException`）时先记日志再弹窗 |
 | `Helper/ControlsSearchHelper.cs` | 可视化树查找子控件（如定位 `ScrollViewer`） |
+| `Helper/TextBoxHelper.cs` | 附加属性 `UpdateOnEnter`：回车时强制提交 `Text` 绑定 |
 | `Extension/ContainerEx.cs` | StyletIoC `BuildUp` 扩展，注入后回调 `IInjectionAware.ParametersInjected` |
 | `Converter/` | XAML 绑定用的 WPF `IValueConverter` 实现 |
 
 ### 图片加载与性能
 
-- 图片懒加载；首批加载数量由 `ConfigurationData.FirstLoadPictureNum` 控制（默认 50），滚动时按 `TakePictureNumOneTime`（默认 20）追加
+- 图片懒加载；首批加载数量由 `UserSettingsData.FirstLoadPictureNum` 控制（默认 50），滚动时按 `TakePictureNumOneTime`（默认 20）追加
 - FreeImage.Standard 处理非标准格式（WebP、PSD 等）；标准格式使用 `System.Drawing` / WPF `BitmapImage`
 - 导入时计算感知哈希（`Shipwreck.Phash`），用于相似图搜索
 
@@ -233,6 +256,8 @@ HandyControls 负责明暗切换，程序自己的配色令牌在 `Themes/` 维�
 - 安装包使用 **Inno Setup** 构建（拖放相关已知问题见 `design/development.md`）
 - **注释风格**：XML 文档注释 `<summary>` 标签后须换行、内容独立成行；
   注释简洁有重点、不啰嗦，单行过长则折行。
+- **代码风格**以根目录 `.editorconfig` 为准，要点：不用 `var`（一律显式类型）、块级 `namespace { }`、
+  `using` 放在命名空间外、优先主构造函数与集合表达式（`[]`）、`if` 等语句始终带大括号
 
 ## 界面开发注意事项（踩过的坑）
 
