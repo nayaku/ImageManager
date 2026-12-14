@@ -34,7 +34,7 @@ namespace ImageManager.Logging
             }
             else
             {
-                Task.Run(() => DoReport(level, message, exception));
+                _ = Task.Run(() => DoReport(level, message, exception));
             }
         }
 
@@ -90,7 +90,7 @@ namespace ImageManager.Logging
         {
             try
             {
-                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                _ = (System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
                 {
                     try
                     {
@@ -100,7 +100,7 @@ namespace ImageManager.Logging
                     {
                         System.Diagnostics.Debug.WriteLine(e);
                     }
-                });
+                }));
             }
             catch (Exception e)
             {
@@ -114,7 +114,7 @@ namespace ImageManager.Logging
         private static string? CreateCrashPackage(LogLevel level,
             string message, Exception? exception)
         {
-            Directory.CreateDirectory(AppPaths.CrashDir);
+            _ = Directory.CreateDirectory(AppPaths.CrashDir);
             DateTime now = DateTime.Now;
             string baseName = $"{Environment.ProcessId}_{now:yyyyMMddHHmmssfff}";
             string zipPath = Path.Combine(AppPaths.CrashDir, baseName + ".zip");
@@ -160,17 +160,17 @@ namespace ImageManager.Logging
         private static string BuildCrashText(LogLevel level, string message, Exception? exception, DateTime time)
         {
             StringBuilder sb = new();
-            sb.AppendLine($"Time: {time.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture)}");
-            sb.AppendLine($"Level: {level.ToString()}");
-            sb.AppendLine($"Version: {App.AppVersion}");
-            sb.AppendLine($"OS: {Machine.GetOperatingSystem()} ({RuntimeInformation.OSArchitecture})");
-            sb.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}");
-            sb.AppendLine($"Process: {Environment.ProcessId} ({RuntimeInformation.ProcessArchitecture})");
-            sb.AppendLine($"WorkingSet: {Environment.WorkingSet / 1024 / 1024} MB");
-            sb.AppendLine($"BaseDirectory: {AppDomain.CurrentDomain.BaseDirectory}");
-            sb.AppendLine();
-            sb.AppendLine(message);
-            sb.AppendLine(exception?.ToString() ?? "");
+            _ = sb.AppendLine($"Time: {time.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture)}");
+            _ = sb.AppendLine($"Level: {level.ToString()}");
+            _ = sb.AppendLine($"Version: {App.AppVersion}");
+            _ = sb.AppendLine($"OS: {Machine.GetOperatingSystem()} ({RuntimeInformation.OSArchitecture})");
+            _ = sb.AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}");
+            _ = sb.AppendLine($"Process: {Environment.ProcessId} ({RuntimeInformation.ProcessArchitecture})");
+            _ = sb.AppendLine($"WorkingSet: {Environment.WorkingSet / 1024 / 1024} MB");
+            _ = sb.AppendLine($"BaseDirectory: {AppDomain.CurrentDomain.BaseDirectory}");
+            _ = sb.AppendLine();
+            _ = sb.AppendLine(message);
+            _ = sb.AppendLine(exception?.ToString() ?? "");
             return sb.ToString();
         }
 

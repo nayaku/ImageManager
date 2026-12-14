@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -10,7 +10,7 @@ namespace ImageManager.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
+            _ = migrationBuilder.CreateTable(
                 name: "Labels",
                 columns: table => new
                 {
@@ -21,10 +21,10 @@ namespace ImageManager.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Labels", x => x.Id);
+                    _ = table.PrimaryKey("PK_Labels", x => x.Id);
                 });
 
-            migrationBuilder.CreateTable(
+            _ = migrationBuilder.CreateTable(
                 name: "Pictures",
                 columns: table => new
                 {
@@ -41,10 +41,10 @@ namespace ImageManager.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Pictures", x => x.Id);
+                    _ = table.PrimaryKey("PK_Pictures", x => x.Id);
                 });
 
-            migrationBuilder.CreateTable(
+            _ = migrationBuilder.CreateTable(
                 name: "LabelPicture",
                 columns: table => new
                 {
@@ -53,14 +53,14 @@ namespace ImageManager.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_LabelPicture", x => new { x.LabelsId, x.PictureId });
-                    table.ForeignKey(
+                    _ = table.PrimaryKey("PK_LabelPicture", x => new { x.LabelsId, x.PictureId });
+                    _ = table.ForeignKey(
                         name: "FK_LabelPicture_Labels_LabelsId",
                         column: x => x.LabelsId,
                         principalTable: "Labels",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
+                    _ = table.ForeignKey(
                         name: "FK_LabelPicture_Pictures_PictureId",
                         column: x => x.PictureId,
                         principalTable: "Pictures",
@@ -68,18 +68,18 @@ namespace ImageManager.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.CreateIndex(
+            _ = migrationBuilder.CreateIndex(
                 name: "IX_LabelPicture_PictureId",
                 table: "LabelPicture",
                 column: "PictureId");
 
-            migrationBuilder.CreateIndex(
+            _ = migrationBuilder.CreateIndex(
                 name: "IX_Labels_Name",
                 table: "Labels",
                 column: "Name",
                 unique: true);
 
-            migrationBuilder.CreateIndex(
+            _ = migrationBuilder.CreateIndex(
                 name: "IX_Pictures_Hash",
                 table: "Pictures",
                 column: "Hash",
@@ -89,13 +89,13 @@ namespace ImageManager.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
+            _ = migrationBuilder.DropTable(
                 name: "LabelPicture");
 
-            migrationBuilder.DropTable(
+            _ = migrationBuilder.DropTable(
                 name: "Labels");
 
-            migrationBuilder.DropTable(
+            _ = migrationBuilder.DropTable(
                 name: "Pictures");
         }
     }

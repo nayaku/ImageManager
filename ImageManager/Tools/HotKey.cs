@@ -100,7 +100,7 @@ namespace ImageManager.Tools
             {
                 if (var.Value == callBack)
                 {
-                    UnregisterHotKey(hWnd, var.Key);
+                    _ = UnregisterHotKey(hWnd, var.Key);
                 }
             }
         }

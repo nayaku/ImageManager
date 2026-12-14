@@ -17,7 +17,7 @@ namespace ImageManager.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AlterColumn<byte[]>(
+            _ = migrationBuilder.AlterColumn<byte[]>(
                 name: "WeakHash",
                 table: "Pictures",
                 type: "BLOB",
@@ -27,7 +27,7 @@ namespace ImageManager.Migrations
                 oldType: "INTEGER",
                 oldNullable: true);
 
-            migrationBuilder.AlterColumn<byte[]>(
+            _ = migrationBuilder.AlterColumn<byte[]>(
                 name: "Hash",
                 table: "Pictures",
                 type: "BLOB",
@@ -54,7 +54,7 @@ namespace ImageManager.Migrations
                 byte[] phash = ImagePhash.ComputeDigest(bitmap.ToLuminanceImage()).Coefficients;
                 picture.WeakHash = phash;
             }
-            context.SaveChanges();
+            _ = context.SaveChanges();
         }
 
         /// <inheritdoc />

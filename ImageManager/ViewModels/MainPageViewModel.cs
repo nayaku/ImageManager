@@ -196,10 +196,10 @@ namespace ImageManager.ViewModels
             FrameworkElement parent = (FrameworkElement)VisualTreeHelper.GetParent((DependencyObject)e.OriginalSource);
             PictureSelectableItemWrapper picture = (PictureSelectableItemWrapper)parent.DataContext;
 
-            picture.Item.Labels.Remove(label);
+            _ = picture.Item.Labels.Remove(label);
             if (!IsAddPictureMode)
             {
-                _context.SaveChanges();
+                _ = _context.SaveChanges();
             }
         }
 
@@ -293,7 +293,7 @@ namespace ImageManager.ViewModels
                         UseShellExecute = true
                     }
                 };
-                p.Start();
+                _ = p.Start();
             });
 
         }
@@ -309,7 +309,7 @@ namespace ImageManager.ViewModels
             }
 
             string path = Path.Join(wrapper.Item.ImageFolderPath, wrapper.Item.Path);
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            _ = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
         public void CopyPicture()
         {
@@ -343,7 +343,7 @@ namespace ImageManager.ViewModels
             {
                 // 先记录占用者再弹窗：弹窗期间占用者可能已释放
                 _logger.Error($"{ex.Message}，剪贴板占用者：{ImageClipboardHelper.GetClipboardOpener()}");
-                MessageBox.Show($"复制图片到剪贴板失败：{ex.Message}", "错误",
+                _ = MessageBox.Show($"复制图片到剪贴板失败：{ex.Message}", "错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -363,7 +363,7 @@ namespace ImageManager.ViewModels
             catch (ExternalException ex)
             {
                 _logger.Error($"{ex.Message}，剪贴板占用者：{ImageClipboardHelper.GetClipboardOpener()}");
-                MessageBox.Show($"复制图片路径到剪贴板失败：{ex.Message}", "错误",
+                _ = MessageBox.Show($"复制图片路径到剪贴板失败：{ex.Message}", "错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -388,7 +388,7 @@ namespace ImageManager.ViewModels
                 NotifyOfPropertyChange(nameof(PictureGroups));
                 if (!IsAddPictureMode)
                 {
-                    _context.SaveChanges();
+                    _ = _context.SaveChanges();
                 }
             }
         }
@@ -400,7 +400,7 @@ namespace ImageManager.ViewModels
             {
                 List<PictureSelectableItemWrapper> deletePictures = Pictures.Where(p => p.IsSelected).ToList();
                 _context.Pictures.RemoveRange(deletePictures.Select(p => p.Item));
-                _context.SaveChanges();
+                _ = _context.SaveChanges();
                 Pictures.RemoveRange(deletePictures);
                 List<string> deleteFiles = [];
                 deletePictures.ForEach(p =>

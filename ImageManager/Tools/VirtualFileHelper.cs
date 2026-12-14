@@ -62,7 +62,7 @@ internal static class VirtualFileHelper
                 }
                 finally
                 {
-                    GlobalUnlock(hGlobal);
+                    _ = GlobalUnlock(hGlobal);
                 }
             }
             finally
@@ -101,7 +101,7 @@ internal static class VirtualFileHelper
                         }
                         finally
                         {
-                            Marshal.ReleaseComObject(comStream);
+                            _ = Marshal.ReleaseComObject(comStream);
                         }
                     }
                     else if (medium.tymed == TYMED.TYMED_HGLOBAL)
@@ -118,7 +118,7 @@ internal static class VirtualFileHelper
                         }
                         finally
                         {
-                            GlobalUnlock(hGlobal);
+                            _ = GlobalUnlock(hGlobal);
                         }
                     }
 

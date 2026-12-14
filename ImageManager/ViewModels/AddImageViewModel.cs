@@ -92,12 +92,12 @@ namespace ImageManager.ViewModels
                     });
                     _context.Pictures.AddRange(toAddPictures);
                 });
-                await _context.SaveChangesAsync();
+                _ = await _context.SaveChangesAsync();
                 _successEvent?.Invoke(this, toAddPictures.Count);
             }
             catch (Exception ex)
             {
-                DialogViewModel.Show(Container, "添加失败", ex.Message, "确定");
+                _ = DialogViewModel.Show(Container, "添加失败", ex.Message, "确定");
                 _logger.Error(ex);
                 return;
             }

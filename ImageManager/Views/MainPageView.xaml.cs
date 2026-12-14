@@ -78,7 +78,7 @@ namespace ImageManager.Views
                 {
                     if (listBoxItem.IsSelected)
                     {
-                        _preSelectedItems.Add(listBoxItem);
+                        _ = _preSelectedItems.Add(listBoxItem);
                     }
                 }
             }
@@ -166,7 +166,7 @@ namespace ImageManager.Views
                     IsHitTestVisible = false,
                 };
                 Canvas.SetZIndex(_currentBoxSelectedBorder, 100);
-                MainCanva.Children.Add(_currentBoxSelectedBorder);
+                _ = MainCanva.Children.Add(_currentBoxSelectedBorder);
             }
             _currentBoxSelectedBorder.Width = Math.Abs(endPoint.X - startPoint.X);
             _currentBoxSelectedBorder.Height = Math.Abs(endPoint.Y - startPoint.Y);

@@ -55,7 +55,7 @@ namespace ImageManager.Tools.Helper
                 return "无（已释放，或占用者未关联窗口）";
             }
 
-            GetWindowThreadProcessId(hwnd, out uint pid);
+            _ = GetWindowThreadProcessId(hwnd, out uint pid);
             try
             {
                 using Process process = Process.GetProcessById((int)pid);

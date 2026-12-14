@@ -201,7 +201,7 @@ namespace ImageManager.ViewModels
 
             if (!Directory.Exists("Update"))
             {
-                Directory.CreateDirectory("Update");
+                _ = Directory.CreateDirectory("Update");
             }
 
             string fileName = Path.Combine("Update", Path.GetFileName(_downloadUrl));
@@ -261,8 +261,8 @@ namespace ImageManager.ViewModels
                         Verb = "runas",
                     }
                 };
-                p.Start();
-                Application.Current.Dispatcher.BeginInvoke(() =>
+                _ = p.Start();
+                _ = Application.Current.Dispatcher.BeginInvoke(() =>
                 {
                     Application.Current.Shutdown();
                 });

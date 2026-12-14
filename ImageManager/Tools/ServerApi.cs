@@ -32,7 +32,7 @@ namespace ImageManager.Tools
                 return;
             }
 
-            Task.Run(async () =>
+            _ = Task.Run(async () =>
             {
                 await SendHeartbeatAsync();
                 using PeriodicTimer timer = new(HeartbeatInterval);

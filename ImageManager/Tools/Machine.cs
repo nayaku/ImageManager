@@ -28,7 +28,7 @@ namespace ImageManager.Tools
             StringBuilder sb = new();
             foreach (byte b in hashBytes)
             {
-                sb.Append(b.ToString("X2"));
+                _ = sb.Append(b.ToString("X2"));
             }
             return sb.ToString();
         }

@@ -130,7 +130,7 @@ namespace ImageManager.ViewModels
                 return;
             }
 
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"")
+            _ = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"")
             {
                 UseShellExecute = true
             });
@@ -190,7 +190,7 @@ namespace ImageManager.ViewModels
                 });
                 if (!result)
                 {
-                    DialogViewModel.Show(_container, "设置修改失败", errorMessage ?? "未知错误", "确定");
+                    _ = DialogViewModel.Show(_container, "设置修改失败", errorMessage ?? "未知错误", "确定");
                     return;
                 }
                 //var progressViewModel = new ProgressViewModel((progress, cancellationToken) =>
@@ -219,7 +219,7 @@ namespace ImageManager.ViewModels
 
             if (_settingsItemAttribute.NeedRestart)
             {
-                DialogViewModel.Show(_container, "设置", "修改成功，程序将重启。", "确定");
+                _ = DialogViewModel.Show(_container, "设置", "修改成功，程序将重启。", "确定");
                 App.RestartApplication();
             }
         }

@@ -69,7 +69,7 @@ namespace ImageManager.Settings
                 string directory = Path.GetDirectoryName(FilePath)!;
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 {
-                    Directory.CreateDirectory(directory);
+                    _ = Directory.CreateDirectory(directory);
                 }
 
                 lock (_lock)

@@ -61,8 +61,8 @@ namespace ImageManager.Windows
             AdjustWindowSize();
             AddScreenShootToCanvas();
             // 确保窗口拿到键盘焦点，否则收不到 Esc
-            Activate();
-            Focus();
+            _ = Activate();
+            _ = Focus();
         }
 
         /// <summary>
@@ -156,7 +156,7 @@ namespace ImageManager.Windows
         {
             // 调整窗口大小和位置
             IntPtr hWnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-            SetWindowPos(hWnd, IntPtr.Zero, minX, minY, totalWidth, totalHeight,
+            _ = SetWindowPos(hWnd, IntPtr.Zero, minX, minY, totalWidth, totalHeight,
                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
 
@@ -166,7 +166,7 @@ namespace ImageManager.Windows
             // 获取当前DPI并调整Bitmap的DPI以正确显示
             DpiScale dpi = VisualTreeHelper.GetDpi(this);
             gfxScreenShoot.SetResolution((float)(96 * dpi.DpiScaleX), (float)(96 * dpi.DpiScaleY));
-            CaptureCanvas.Children.Add(new System.Windows.Controls.Image()
+            _ = CaptureCanvas.Children.Add(new System.Windows.Controls.Image()
             {
                 Source = ImageUtility.BitmapToBitmapSource(gfxScreenShoot),
                 Stretch = Stretch.None
@@ -219,7 +219,7 @@ namespace ImageManager.Windows
                 StrokeThickness = 1,
                 Fill = System.Windows.Media.Brushes.Transparent
             };
-            CaptureCanvas.Children.Add(cropRectangle);
+            _ = CaptureCanvas.Children.Add(cropRectangle);
         }
 
         private void Window_MouseMove(object sender, MouseEventArgs e)

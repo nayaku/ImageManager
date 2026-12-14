@@ -105,7 +105,7 @@ namespace ImageManager.Tools
 
                 string relativePath = Path.GetRelativePath(oldRoot, file.FilePath);
                 string destination = Path.Join(newRoot, relativePath);
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                _ = Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 File.Copy(file.FilePath, destination, overwrite: true);
 
                 done++;

@@ -83,7 +83,7 @@ namespace ImageManager.Data
             using MemoryStream pictureStoreInfosStream = new();
             XmlSerializer xml = new(typeof(List<PictureStoreInfo>));
             xml.Serialize(pictureStoreInfosStream, pictureStoreInfos);
-            pictureStoreInfosStream.Seek(0, SeekOrigin.Begin);
+            _ = pictureStoreInfosStream.Seek(0, SeekOrigin.Begin);
             Debug.WriteLine(new StreamReader(pictureStoreInfosStream).ReadToEnd());
             totalByte += (ulong)pictureStoreInfosStream.Length;
 
@@ -113,7 +113,7 @@ namespace ImageManager.Data
             };
             using XZStream xzStream = new(fs, compressOptions, threadCompressOptions);
             bool fin = false;
-            Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 processProgress.Report((0, "正在压缩……"));
                 while (!fin)
@@ -148,7 +148,7 @@ namespace ImageManager.Data
                 return;
             }
             xzStream.Write(BitConverter.GetBytes((uint)pictureStoreInfosStream.Length));
-            pictureStoreInfosStream.Seek(0, SeekOrigin.Begin);
+            _ = pictureStoreInfosStream.Seek(0, SeekOrigin.Begin);
             pictureStoreInfosStream.CopyTo(xzStream);
             xzStream.Flush();
 
@@ -181,7 +181,7 @@ namespace ImageManager.Data
             }
 
             ulong blockLength = (ulong)(fs.Length - headLength);
-            fs.Seek(headLength - 8, SeekOrigin.Begin);
+            _ = fs.Seek(headLength - 8, SeekOrigin.Begin);
             fs.Write(BitConverter.GetBytes(blockLength));
             return;
         }
@@ -204,7 +204,7 @@ namespace ImageManager.Data
             using FileStream fs = new(_filePath, FileMode.Open);
             // 读取头部
             byte[] magic = new byte[4];
-            fs.Read(magic);
+            _ = fs.Read(magic);
             if (Encoding.UTF8.GetString(magic) != Magic)
             {
                 throw new PictureDataArchiveFileFormatNotSupportException("文件格式不支持！");
@@ -219,7 +219,7 @@ namespace ImageManager.Data
             byte[] buf;
             // 验证文件长度
             buf = new byte[8];
-            fs.Read(buf);
+            _ = fs.Read(buf);
             ulong length = BitConverter.ToUInt64(buf);
             if ((ulong)fs.Length != length + (ulong)fs.Position)
             {
@@ -230,14 +230,14 @@ namespace ImageManager.Data
             using XZStream xzStream = new(fs, decompressOptions);
             // 读取数据库
             buf = new byte[4];
-            xzStream.Read(buf);
+            _ = xzStream.Read(buf);
             uint infoLength = BitConverter.ToUInt32(buf);
             buf = new byte[infoLength];
-            xzStream.Read(buf);
+            _ = xzStream.Read(buf);
 
             using MemoryStream storeInfosStream = new(buf);
             Debug.WriteLine(new StreamReader(storeInfosStream).ReadToEnd());
-            storeInfosStream.Seek(0, SeekOrigin.Begin);
+            _ = storeInfosStream.Seek(0, SeekOrigin.Begin);
             XmlSerializer xmlSerializer = new(typeof(List<PictureStoreInfo>));
             List<PictureStoreInfo>? pictureStoreInfos = (List<PictureStoreInfo>)xmlSerializer.Deserialize(storeInfosStream);
             // 读取图片
@@ -278,14 +278,14 @@ namespace ImageManager.Data
                         {
                             Name = labelName,
                         };
-                        _context.Labels.Add(label);
+                        _ = _context.Labels.Add(label);
                     }
                     picture.Labels.Add(label);
                 }
                 pictures.Add(picture);
             }
             processProgress.Report((100, "解压缩完成！"));
-            _context.SaveChanges();
+            _ = _context.SaveChanges();
             return pictures;
         }
 
@@ -303,7 +303,7 @@ namespace ImageManager.Data
 
             using FileStream fs = new(filePath, FileMode.Open);
             byte[] magic = new byte[4];
-            fs.Read(magic);
+            _ = fs.Read(magic);
             return Encoding.UTF8.GetString(magic) == Magic;
         }
 
