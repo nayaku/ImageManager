@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -41,9 +41,9 @@ namespace ImageManager.Tools
             WindowsKey = 8
         }
 
-        const int WM_HOTKEY = 0x312;
-        static int keyid = 10;
-        static Dictionary<int, HotKeyCallBackHanlder> keymap = new();
+        private const int WM_HOTKEY = 0x312;
+        private static int keyid = 10;
+        private static readonly Dictionary<int, HotKeyCallBackHanlder> keymap = [];
 
         public delegate void HotKeyCallBackHanlder();
 
@@ -57,15 +57,18 @@ namespace ImageManager.Tools
         /// <returns>注册成功</returns>
         public static bool Regist(Window window, KeyModifiers fsModifiers, Key key, HotKeyCallBackHanlder callBack)
         {
-            var hwnd = new WindowInteropHelper(window).Handle;
-            var _hwndSource = HwndSource.FromHwnd(hwnd);
+            nint hwnd = new WindowInteropHelper(window).Handle;
+            HwndSource _hwndSource = HwndSource.FromHwnd(hwnd);
             _hwndSource.AddHook(WndProc);
 
             int id = keyid++;
 
-            var vk = KeyInterop.VirtualKeyFromKey(key);
+            int vk = KeyInterop.VirtualKeyFromKey(key);
             if (!RegisterHotKey(hwnd, id, fsModifiers, (uint)vk))
+            {
                 return false;
+            }
+
             keymap[id] = callBack;
             return true;
         }
@@ -73,12 +76,12 @@ namespace ImageManager.Tools
         /// <summary>
         /// 快捷键消息处理
         /// </summary>
-        static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
             if (msg == WM_HOTKEY)
             {
                 int id = wParam.ToInt32();
-                if (keymap.TryGetValue(id, out var callback))
+                if (keymap.TryGetValue(id, out HotKeyCallBackHanlder? callback))
                 {
                     callback();
                 }
@@ -96,7 +99,9 @@ namespace ImageManager.Tools
             foreach (KeyValuePair<int, HotKeyCallBackHanlder> var in keymap)
             {
                 if (var.Value == callBack)
+                {
                     UnregisterHotKey(hWnd, var.Key);
+                }
             }
         }
     }

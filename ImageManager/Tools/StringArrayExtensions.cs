@@ -1,4 +1,4 @@
-﻿namespace ImageManager.Tools
+namespace ImageManager.Tools
 {
     public static class StringArrayExtensions
     {
@@ -11,12 +11,16 @@
             ArgumentNullException.ThrowIfNull(prefix);
 
             if (prefix.Length > source.Length)
+            {
                 return false;
+            }
 
             for (int i = 0; i < prefix.Length; i++)
             {
                 if (!string.Equals(source[i], prefix[i], comparer))
+                {
                     return false;
+                }
             }
             return true;
         }

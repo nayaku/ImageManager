@@ -1,5 +1,5 @@
-﻿using ImageManager.Data;
-using ImageManager.Logging;
+using ImageManager.Data;
+using ImageManager.Data.Model;
 using ImageManager.Migrations;
 using ImageManager.Settings;
 using ImageManager.ViewModels;
@@ -14,14 +14,14 @@ namespace ImageManager
     {
         protected override void ConfigureIoC(IStyletIoCBuilder builder)
         {
-            var userSettingData = UserSettingsData.Default;
+            UserSettingsData userSettingData = UserSettingsData.Default;
             builder.Bind<UserSettingsData>().ToInstance(userSettingData);
             builder.Bind<TempStateData>().ToInstance(TempStateData.Default);
 
             // 准备数据库
-            using var context = new ImageContext();
-            var migrator = context.GetService<IMigrator>();
-            foreach (var migration in context.Database.GetPendingMigrations())
+            using ImageContext context = new();
+            IMigrator migrator = context.GetService<IMigrator>();
+            foreach (string migration in context.Database.GetPendingMigrations())
             {
                 migrator.MigrateEx(migration, context);
             }
@@ -34,27 +34,31 @@ namespace ImageManager
             Task.Run(() =>
             {
                 // 解决SQLite并发处理的问题
-                using var context = new ImageContext();
+                using ImageContext context = new();
                 // 清理待删除文件
                 if (userSettingData.WaitToDeleteFiles != null)
                 {
-                    foreach (var file in userSettingData.WaitToDeleteFiles)
+                    foreach (string file in userSettingData.WaitToDeleteFiles)
                     {
                         if (File.Exists(file))
+                        {
                             File.Delete(file);
+                        }
                     }
                     userSettingData.WaitToDeleteFiles = null;
                 }
                 // 清理临时文件夹
-                foreach (var file in Directory.GetFiles(userSettingData.TempFolderPath))
+                foreach (string file in Directory.GetFiles(userSettingData.TempFolderPath))
                 {
                     if (File.Exists(file))
+                    {
                         File.Delete(file);
+                    }
                 }
                 // 清理0引用的标签
                 if (userSettingData.ClearUnUsedLabel)
                 {
-                    var labels = context.Labels.Where(x => x.Num == 0).ToList();
+                    List<Label> labels = context.Labels.Where(x => x.Num == 0).ToList();
                     context.Labels.RemoveRange(labels);
                     context.SaveChanges();
                 }

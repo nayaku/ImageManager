@@ -1,4 +1,4 @@
-﻿using HandyControl.Tools.Extension;
+using HandyControl.Tools.Extension;
 using ImageManager.Data.Model;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,13 +30,13 @@ namespace ImageManager.Data
         }
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
-            var pictureLabelRefCount = new Dictionary<Label, int>();
-            ChangeTracker.Entries<Dictionary<String, Object>>()
-                .Where(e => e.State == EntityState.Added || e.State == EntityState.Deleted)
+            Dictionary<Label, int> pictureLabelRefCount = [];
+            ChangeTracker.Entries<Dictionary<string, object>>()
+                .Where(e => e.State is EntityState.Added or EntityState.Deleted)
                 .ForEach(e =>
                 {
-                    var labelId = (int)e.CurrentValues["LabelsId"];
-                    var label = ChangeTracker.Entries<Label>().Single(le => (int)le.CurrentValues["Id"] == labelId).Entity;
+                    int labelId = (int)e.CurrentValues["LabelsId"];
+                    Label label = ChangeTracker.Entries<Label>().Single(le => (int)le.CurrentValues["Id"] == labelId).Entity;
                     label.Num += e.State == EntityState.Added ? 1 : -1;
                 });
             return base.SaveChanges(acceptAllChangesOnSuccess);

@@ -1,7 +1,7 @@
-﻿using ImageManager.Themes;
-using ImageManager.Tools;
 using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations;
+using ImageManager.Themes;
+using ImageManager.Tools;
 
 namespace ImageManager.Settings
 {
@@ -126,7 +126,9 @@ namespace ImageManager.Settings
             get
             {
                 if (_default != null)
+                {
                     return _default;
+                }
 
                 _default = Load<UserSettingsData>(SettingsDataFile) ?? new UserSettingsData();
                 // 反序列化不会走构造函数，这里补上目录创建
@@ -146,7 +148,7 @@ namespace ImageManager.Settings
         /// </summary>
         public void EnsureDirectories()
         {
-            foreach (var directory in new[]
+            foreach (string? directory in new[]
                      {
                          ImageFolderPath, TempFolderPath, StickerFolderPath
                      })

@@ -1,4 +1,4 @@
-﻿namespace ImageManager.ViewModels
+namespace ImageManager.ViewModels
 {
     /// <summary>
     /// 进度条组件
@@ -47,7 +47,10 @@
         public override Task<bool> CanCloseAsync()
         {
             if (!AllowClose)
+            {
                 CancelTask();
+            }
+
             return Task.FromResult(AllowClose);
         }
 
@@ -55,7 +58,7 @@
             IWindowManager windowManager,
             Func<ProcessProgress, CancellationToken, T> processFunc)
         {
-            using var cts = new CancellationTokenSource();
+            using CancellationTokenSource cts = new();
             void OnCancel()
             {
                 try
@@ -68,9 +71,9 @@
                 }
             }
 
-            var vm = new ProgressViewModel(OnCancel, cts.Token);
+            ProgressViewModel vm = new(OnCancel, cts.Token);
             // Progress<T> 在 UI 线程创建，回调自动切回 UI，进度直接写 VM
-            var progress = new Progress<ProgressInfo>(i =>
+            Progress<(double progress, string text)> progress = new(i =>
             {
                 vm.Progress = i.progress;
                 vm.Message = i.text;

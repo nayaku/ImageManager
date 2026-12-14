@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -14,8 +14,15 @@ namespace ImageManager.Tools.Helper
                 typeof(TextBoxHelper),
                 new PropertyMetadata(false, OnUpdateOnEnterChanged));
 
-        public static bool GetUpdateOnEnter(DependencyObject obj) => (bool)obj.GetValue(UpdateOnEnterProperty);
-        public static void SetUpdateOnEnter(DependencyObject obj, bool value) => obj.SetValue(UpdateOnEnterProperty, value);
+        public static bool GetUpdateOnEnter(DependencyObject obj)
+        {
+            return (bool)obj.GetValue(UpdateOnEnterProperty);
+        }
+
+        public static void SetUpdateOnEnter(DependencyObject obj, bool value)
+        {
+            obj.SetValue(UpdateOnEnterProperty, value);
+        }
 
         private static void OnUpdateOnEnterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {

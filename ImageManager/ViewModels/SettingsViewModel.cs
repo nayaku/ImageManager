@@ -1,8 +1,8 @@
+using System.Reflection;
+using System.Windows.Input;
 using ImageManager.Settings;
 using ImageManager.Tools.Extension;
 using StyletIoC;
-using System.Reflection;
-using System.Windows.Input;
 using Screen = Stylet.Screen;
 
 
@@ -57,30 +57,29 @@ namespace ImageManager.ViewModels
         private void GenerateItems()
         {
             // 生成分组和行
-            var items = new List<(PropertyInfo propertyInfo,
-                SettingsItemAttribute settingsItemAttribute)>();
-            var properties = typeof(UserSettingsData)
+            List<(PropertyInfo propertyInfo, SettingsItemAttribute settingsItemAttribute)> items = [];
+            PropertyInfo[] properties = typeof(UserSettingsData)
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance);
-            foreach (var property in properties)
+            foreach (PropertyInfo property in properties)
             {
-                var attr = property.GetCustomAttribute<SettingsItemAttribute>();
+                SettingsItemAttribute? attr = property.GetCustomAttribute<SettingsItemAttribute>();
                 if (attr != null)
                 {
                     items.Add((property, attr));
                 }
             }
 
-            var query = items
+            IEnumerable<IGrouping<string?, (PropertyInfo propertyInfo, SettingsItemAttribute settingsItemAttribute)>> query = items
                 .OrderBy(i => i.settingsItemAttribute.Order)
                 .ThenBy(i => i.propertyInfo.MetadataToken)
                 .GroupBy(i => i.settingsItemAttribute.Group);
-            foreach (var group in query)
+            foreach (IGrouping<string?, (PropertyInfo propertyInfo, SettingsItemAttribute settingsItemAttribute)> group in query)
             {
-                var sectionTitle = group.Key ?? "常规";
-                var sectionItems = group
+                string sectionTitle = group.Key ?? "常规";
+                List<SettingsItemViewModel> sectionItems = group
                     .Select(i =>
                     {
-                        var vm = new SettingsItemViewModel(
+                        SettingsItemViewModel vm = new(
                             Container, WindowManager,
                             UserSettings, i.propertyInfo, i.settingsItemAttribute);
                         Container.BuildUpEx(vm);
@@ -88,7 +87,10 @@ namespace ImageManager.ViewModels
                     })
                     .ToList();
                 if (sectionItems.Count > 0)
+                {
                     sectionItems[^1].IsLast = true;
+                }
+
                 Sections.Add(new SettingsSectionViewModel(sectionTitle, sectionItems));
             }
         }

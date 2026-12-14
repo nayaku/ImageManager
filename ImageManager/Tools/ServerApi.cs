@@ -1,8 +1,8 @@
-using ImageManager.Logging;
-using Newtonsoft.Json.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
+using ImageManager.Logging;
+using Newtonsoft.Json.Linq;
 
 namespace ImageManager.Tools
 {
@@ -28,13 +28,18 @@ namespace ImageManager.Tools
         public static void StartHeartbeat()
         {
             if (Interlocked.Exchange(ref _heartbeatStarted, 1) == 1)
+            {
                 return;
+            }
+
             Task.Run(async () =>
             {
                 await SendHeartbeatAsync();
-                using var timer = new PeriodicTimer(HeartbeatInterval);
+                using PeriodicTimer timer = new(HeartbeatInterval);
                 while (await timer.WaitForNextTickAsync())
+                {
                     await SendHeartbeatAsync();
+                }
             });
         }
 
@@ -45,17 +50,19 @@ namespace ImageManager.Tools
         {
             try
             {
-                var body = new JObject
+                JObject body = new()
                 {
                     ["version"] = App.AppVersion.ToString(),
                     ["machine_name"] = Environment.MachineName,
                     ["machine_code"] = Machine.GetMachineCode(),
                     ["os"] = $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})",
                 };
-                using var content = new StringContent(body.ToString(), Encoding.UTF8, "application/json");
-                using var response = await _client.PostAsync(BaseUrl + "machines/", content);
+                using StringContent content = new(body.ToString(), Encoding.UTF8, "application/json");
+                using HttpResponseMessage response = await _client.PostAsync(BaseUrl + "machines/", content);
                 if (!response.IsSuccessStatusCode)
+                {
                     _logger.Warn($"心跳上报失败：{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+                }
             }
             catch (Exception e)
             {
@@ -70,10 +77,13 @@ namespace ImageManager.Tools
         {
             try
             {
-                using var response = await _client.GetAsync(BaseUrl + "machines/current");
-                var text = await response.Content.ReadAsStringAsync();
-                if (response.IsSuccessStatusCode && int.TryParse(text, out var count))
+                using HttpResponseMessage response = await _client.GetAsync(BaseUrl + "machines/current");
+                string text = await response.Content.ReadAsStringAsync();
+                if (response.IsSuccessStatusCode && int.TryParse(text, out int count))
+                {
                     return count;
+                }
+
                 _logger.Warn($"获取在线人数失败：{(int)response.StatusCode} {text}");
             }
             catch (Exception e)

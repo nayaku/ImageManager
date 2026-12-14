@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,19 +15,20 @@ namespace ImageManager.Views
             InitializeComponent();
         }
 
+        [Obsolete]
         private void TextBlock_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            TextBlock textBlock = sender as TextBlock;
+            TextBlock? textBlock = sender as TextBlock;
             Debug.WriteLine(textBlock.Text);
             if (textBlock != null)
             {
                 string str = textBlock.Text;
-                Typeface typeface = new Typeface(
+                Typeface typeface = new(
                     textBlock.FontFamily,
                     textBlock.FontStyle,
                     textBlock.FontWeight,
                     textBlock.FontStretch);
-                FormattedText formattedText = new FormattedText(
+                FormattedText formattedText = new(
                     str,
                     System.Threading.Thread.CurrentThread.CurrentCulture,
                     textBlock.FlowDirection,
@@ -41,21 +42,22 @@ namespace ImageManager.Views
                     char[] ret = str1.ToCharArray();
                     string str2 = string.Concat<char>(ret.Reverse<char>());
                     int p2 = FindPosition(str2, typeface, textBlock);
-                    string strOutPut = str.Substring(0, p1) + "..." + str.Substring(str.Length - p2, p2);
+                    string strOutPut = str[..p1] + "..." + str.Substring(str.Length - p2, p2);
                     textBlock.Text = strOutPut;
                 }
             }
 
         }
 
+        [Obsolete]
         private int FindPosition(string str, Typeface typeface, TextBlock textBlock)
         {
             int start = 0, end = str.Length - 1;
             while (start <= end)
             {
                 int mid = (start + end) / 2;
-                string strTemp = str.Substring(0, mid);
-                FormattedText formattedText = new FormattedText(
+                string strTemp = str[..mid];
+                FormattedText formattedText = new(
                     strTemp,
                     System.Threading.Thread.CurrentThread.CurrentCulture,
                     textBlock.FlowDirection,
@@ -63,14 +65,15 @@ namespace ImageManager.Views
                     textBlock.FontSize,
                     textBlock.Foreground);
                 if (formattedText.Width <= (textBlock.DesiredSize.Width - 10) / 2)
+                {
                     start = mid + 1;
+                }
                 else
+                {
                     end = mid - 1;
+                }
             }
-            if (start == 0)
-                return -1;
-            else
-                return start - 1;
+            return start == 0 ? -1 : start - 1;
         }
     }
 }

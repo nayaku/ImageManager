@@ -1,7 +1,3 @@
-using HandyControl.Themes;
-using ImageManager.Logging;
-using ImageManager.Tools;
-using ImageManager.Windows;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -9,6 +5,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using HandyControl.Themes;
+using ImageManager.Logging;
+using ImageManager.Tools;
+using ImageManager.Windows;
 using LoggerFactory = ImageManager.Logging.LoggerFactory;
 using LogLevel = ImageManager.Logging.LogLevel;
 
@@ -16,7 +16,7 @@ namespace ImageManager
 {
     public partial class App : Application
     {
-        private Logger _logger = LoggerFactory.GetLogger(nameof(App));
+        private readonly Logger _logger = LoggerFactory.GetLogger(nameof(App));
         public static Version AppVersion =>
             Assembly.GetEntryAssembly()!.GetName().Version!;
 
@@ -42,27 +42,27 @@ namespace ImageManager
         {
             // 配色令牌要在任何窗口解析资源前注册
             Themes.AppPalette.Register();
-            var location = Assembly.GetEntryAssembly()!.Location;
-            var bs = MD5.HashData(Encoding.UTF8.GetBytes(location));
-            mutex = new Mutex(true, Convert.ToBase64String(bs), out var isNewInstance);
+            string location = Assembly.GetEntryAssembly()!.Location;
+            byte[] bs = MD5.HashData(Encoding.UTF8.GetBytes(location));
+            mutex = new Mutex(true, Convert.ToBase64String(bs), out bool isNewInstance);
             if (isNewInstance)
             {
                 try
                 {
                     base.OnStartup(e);
 
-                    var cpuId = Machine.GetCpuId();
+                    string cpuId = Machine.GetCpuId();
                     _logger.Log(LogLevel.Info, $"CPU ID: {cpuId}");
-                    var boardId = Machine.GetBoardId();
+                    string boardId = Machine.GetBoardId();
                     _logger.Log(LogLevel.Info, $"Board ID: {boardId}");
-                    var hdId = Machine.GetHDId();
+                    string hdId = Machine.GetHDId();
                     _logger.Log(LogLevel.Info, $"HD ID: {hdId}");
-                    var osName = Machine.GetOperatingSystem();
+                    string osName = Machine.GetOperatingSystem();
                     _logger.Log(LogLevel.Info, $"OS: {osName} ({RuntimeInformation.OSArchitecture})");
-                    var machineCode = Machine.GetMachineCode();
+                    string machineCode = Machine.GetMachineCode();
                     _logger.Log(LogLevel.Info, $"Machine Code: {machineCode}");
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
 #if DEBUG
                     throw;
@@ -85,7 +85,7 @@ namespace ImageManager
         /// </summary>
         public static void RestartApplication()
         {
-            var exePath = Environment.ProcessPath;
+            string? exePath = Environment.ProcessPath;
             if (exePath == null)
             {
                 MessageBox.Show("无法获取程序路径，请手动重新启动程序。", "设置",
@@ -126,7 +126,7 @@ namespace ImageManager
         }
 
 
-        void ThrowException(Exception e)
+        private void ThrowException(Exception e)
         {
             // 关闭截图窗口
             ScreenShotWindow.Instance?.Close();
@@ -136,7 +136,7 @@ namespace ImageManager
                 e.Message, "意外的操作", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        void Current_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+        private void Current_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             // 关闭截图窗口
             ScreenShotWindow.Instance?.Close();
@@ -146,11 +146,11 @@ namespace ImageManager
             e.Handled = true;
         }
 
-        void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
+        private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
             // 关闭截图窗口
             ScreenShotWindow.Instance?.Close();
-            var ex = (Exception)e.ExceptionObject;
+            Exception ex = (Exception)e.ExceptionObject;
             // 进程即将退出，须同步上报
             LoggerFactory.GetLogger(nameof(App)).Log(LogLevel.Fatal, exception: ex, report: true, waitReport: true);
             MessageBox.Show("我们很抱歉，当前应用程序遇到一些问题，该操作已经终止。我们将会上传错误日志以便开发人员解决问题。\n错误信息：" +

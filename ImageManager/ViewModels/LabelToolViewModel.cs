@@ -1,4 +1,4 @@
-﻿using HandyControl.Controls;
+using HandyControl.Controls;
 using ImageManager.Data;
 using ImageManager.Data.Model;
 using StyletIoC;
@@ -8,10 +8,10 @@ namespace ImageManager.ViewModels
     public class LabelToolViewModel : PropertyChangedBase
     {
         [Inject]
-        public ImageContext Context { get; set; }
-        public List<Label> SelectedLabels { get; set; }
-        public string SearchText { get; set; }
-        public List<Label> SearchedLabels { get; set; }
+        public required ImageContext Context { get; set; }
+        public required List<Label> SelectedLabels { get; set; }
+        public required string SearchText { get; set; }
+        public required List<Label> SearchedLabels { get; set; }
         public void SearchStart()
         {
             SearchedLabels = Context.Labels
@@ -20,11 +20,15 @@ namespace ImageManager.ViewModels
         }
         public void LabelSelected(object sender, EventArgs e)
         {
-            var tag = (Tag)sender;
+            Tag tag = (Tag)sender;
             if (tag.IsSelected)
+            {
                 SelectedLabels.Add(SelectedLabels.Single(l => l.Name == tag.Content.ToString()));
+            }
             else
+            {
                 SelectedLabels.Remove(SelectedLabels.Single(l => l.Name == tag.Content.ToString()));
+            }
         }
 
     }

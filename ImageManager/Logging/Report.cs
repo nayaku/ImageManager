@@ -1,12 +1,12 @@
-﻿using HandyControl.Controls;
-using ImageManager.Tools;
-using Newtonsoft.Json.Linq;
 using System.Globalization;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Text;
+using HandyControl.Controls;
+using ImageManager.Tools;
+using Newtonsoft.Json.Linq;
 
 namespace ImageManager.Logging
 {
@@ -24,11 +24,18 @@ namespace ImageManager.Logging
         public static void ReportCrash(LogLevel level, string message, Exception? exception, bool wait)
         {
             if (!ShouldReport(level, message, exception))
+            {
                 return;
+            }
+
             if (wait)
+            {
                 DoReport(level, message, exception);
+            }
             else
+            {
                 Task.Run(() => DoReport(level, message, exception));
+            }
         }
 
         /// <summary>
@@ -38,10 +45,13 @@ namespace ImageManager.Logging
         {
             lock (_lastReports)
             {
-                var key = (level, message, exception?.GetType().FullName);
-                if (_lastReports.TryGetValue(key, out var lastReportTime)
+                (LogLevel level, string message, string? FullName) key = (level, message, exception?.GetType().FullName);
+                if (_lastReports.TryGetValue(key, out DateTime lastReportTime)
                     && (DateTime.Now - lastReportTime).TotalMinutes < 10)
+                {
                     return false;
+                }
+
                 _lastReports[key] = DateTime.Now;
                 return true;
             }
@@ -54,10 +64,13 @@ namespace ImageManager.Logging
         {
             try
             {
-                var zipPath = CreateCrashPackage(level, message, exception);
+                string? zipPath = CreateCrashPackage(level, message, exception);
                 if (zipPath == null)
+                {
                     return;
-                var crashId = UploadCrashPackage(zipPath, level, message, exception);
+                }
+
+                int? crashId = UploadCrashPackage(zipPath, level, message, exception);
                 if (crashId != null)
                 {
                     Notify(() => Growl.SuccessGlobal($"崩溃上报成功，ID: {crashId}"));
@@ -102,22 +115,27 @@ namespace ImageManager.Logging
             string message, Exception? exception)
         {
             Directory.CreateDirectory(AppPaths.CrashDir);
-            var now = DateTime.Now;
-            var baseName = $"{Environment.ProcessId}_{now:yyyyMMddHHmmssfff}";
-            var zipPath = Path.Combine(AppPaths.CrashDir, baseName + ".zip");
+            DateTime now = DateTime.Now;
+            string baseName = $"{Environment.ProcessId}_{now:yyyyMMddHHmmssfff}";
+            string zipPath = Path.Combine(AppPaths.CrashDir, baseName + ".zip");
 
             try
             {
-                using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
+                using ZipArchive zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
 
-                var infoEntry = zip.CreateEntry("crash.txt", CompressionLevel.SmallestSize);
-                using (var writer = new StreamWriter(infoEntry.Open(), new UTF8Encoding(false)))
-                    writer.Write(BuildCrashText(level, message, exception, now));
-                for (var i = 0; i < LogPackDays; i++)
+                ZipArchiveEntry infoEntry = zip.CreateEntry("crash.txt", CompressionLevel.SmallestSize);
+                using (StreamWriter writer = new(infoEntry.Open(), new UTF8Encoding(false)))
                 {
-                    var logPath = Logger.GetLogPath(now.AddDays(-i));
+                    writer.Write(BuildCrashText(level, message, exception, now));
+                }
+
+                for (int i = 0; i < LogPackDays; i++)
+                {
+                    string logPath = Logger.GetLogPath(now.AddDays(-i));
                     if (File.Exists(logPath))
+                    {
                         AddFile(zip, logPath, Path.GetFileName(logPath));
+                    }
                 }
             }
             catch (Exception e)
@@ -133,15 +151,15 @@ namespace ImageManager.Logging
         /// </summary>
         private static void AddFile(ZipArchive zip, string path, string entryName)
         {
-            using var src = new FileStream(path, FileMode.Open, FileAccess.Read,
+            using FileStream src = new(path, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete);
-            using var dst = zip.CreateEntry(entryName, CompressionLevel.SmallestSize).Open();
+            using Stream dst = zip.CreateEntry(entryName, CompressionLevel.SmallestSize).Open();
             src.CopyTo(dst);
         }
 
         private static string BuildCrashText(LogLevel level, string message, Exception? exception, DateTime time)
         {
-            var sb = new StringBuilder();
+            StringBuilder sb = new();
             sb.AppendLine($"Time: {time.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture)}");
             sb.AppendLine($"Level: {level.ToString()}");
             sb.AppendLine($"Version: {App.AppVersion}");
@@ -162,12 +180,12 @@ namespace ImageManager.Logging
         {
             try
             {
-                using var fileStream = File.OpenRead(zipPath);
-                using var fileStreamContent = new StreamContent(fileStream);
+                using FileStream fileStream = File.OpenRead(zipPath);
+                using StreamContent fileStreamContent = new(fileStream);
                 fileStreamContent.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
 
                 // 字段名与服务端 CrashCreate 一致，超长部分由服务端截断
-                using var form = new MultipartFormDataContent
+                using MultipartFormDataContent form = new()
                 {
                     { new StringContent(App.AppVersion.ToString()), "version" },
                     { new StringContent(level.ToString()), "level" },
@@ -181,22 +199,22 @@ namespace ImageManager.Logging
                     { fileStreamContent, "crash_file", Path.GetFileName(zipPath) },
                 };
 
-                using var client = new HttpClient()
+                using HttpClient client = new()
                 {
                     Timeout = TimeSpan.FromSeconds(5)
                 };
                 // HttpClient.Send 为真同步（.NET 5+），不经过 SynchronizationContext
-                using var request = new HttpRequestMessage(HttpMethod.Post, ReportUrl) { Content = form };
-                using var response = client.Send(request);
-                using var reader = new StreamReader(response.Content.ReadAsStream());
-                var responseContent = reader.ReadToEnd();
+                using HttpRequestMessage request = new(HttpMethod.Post, ReportUrl) { Content = form };
+                using HttpResponseMessage response = client.Send(request);
+                using StreamReader reader = new(response.Content.ReadAsStream());
+                string responseContent = reader.ReadToEnd();
                 if (!response.IsSuccessStatusCode)
                 {
                     Notify(() => Growl.ErrorGlobal($"上传崩溃包失败：{responseContent}"));
                     return null;
                 }
-                var jsonObject = JObject.Parse(responseContent);
-                var crashId = (int)jsonObject["id"]!;
+                JObject jsonObject = JObject.Parse(responseContent);
+                int crashId = (int)jsonObject["id"]!;
                 return crashId;
             }
             catch (Exception e)

@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 
 namespace ImageManager.Data.Model
 {
@@ -10,7 +10,7 @@ namespace ImageManager.Data.Model
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }
         [Required]
-        public string Name { get; set; }
+        public required string Name { get; set; }
         [Required]
         public int Num { get; set; }
         public string NumToString => "(" + Num + ")";
@@ -18,11 +18,7 @@ namespace ImageManager.Data.Model
         public bool IsEdit { get; set; }
         public override bool Equals(object? obj)
         {
-            if (obj is Label label)
-            {
-                return label.Name == Name;
-            }
-            return false;
+            return obj is Label label && label.Name == Name;
         }
 
         public override int GetHashCode()

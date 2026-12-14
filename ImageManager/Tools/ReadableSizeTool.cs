@@ -1,4 +1,4 @@
-﻿namespace ImageManager.Tools
+namespace ImageManager.Tools
 {
     public static class ReadableSizeTool
     {
@@ -11,18 +11,20 @@
         public static string ToReadableSize(long bytes)
         {
             if (bytes == 0)
+            {
                 return "0 B";
+            }
 
-            var value = bytes;
+            long value = bytes;
 
-            var unitIndex = 0;
+            int unitIndex = 0;
             while (value >= 1024 && unitIndex < SizeSuffixes.Length - 1)
             {
                 value /= 1024;
                 unitIndex++;
             }
 
-            var formattedValue = value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+            string formattedValue = value.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
 
             return formattedValue + SizeSuffixes[unitIndex];
         }

@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -14,10 +15,10 @@ namespace ImageManager.Tools
         /// <returns></returns>
         public static BitmapImage BitmapToBitmapImage(Bitmap bitmap)
         {
-            using var memory = new MemoryStream();
+            using MemoryStream memory = new();
             bitmap.Save(memory, System.Drawing.Imaging.ImageFormat.Tiff);
             memory.Position = 0;
-            var bitmapImage = new BitmapImage();
+            BitmapImage bitmapImage = new();
             bitmapImage.BeginInit();
             bitmapImage.StreamSource = memory;
             bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
@@ -34,13 +35,13 @@ namespace ImageManager.Tools
         /// </summary>
         public static BitmapSource BitmapToBitmapSource(Bitmap bitmap)
         {
-            var rect = new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height);
-            var data = bitmap.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly,
+            Rectangle rect = new(0, 0, bitmap.Width, bitmap.Height);
+            BitmapData data = bitmap.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly,
                 System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             try
             {
                 // 截图不含透明度，用 Bgr32 忽略 alpha 通道，避免 CopyFromScreen 未写 alpha 导致全透明
-                var obj = BitmapSource.Create(
+                BitmapSource obj = BitmapSource.Create(
                     data.Width, data.Height,
                     bitmap.HorizontalResolution, bitmap.VerticalResolution,
                     PixelFormats.Bgr32, null,
@@ -58,21 +59,21 @@ namespace ImageManager.Tools
         public static Bitmap BitmapImageToBitmap(BitmapImage bitmapImage)
         {
 
-            using var outStream = new MemoryStream();
+            using MemoryStream outStream = new();
             BitmapEncoder enc = new BmpBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bitmapImage));
             enc.Save(outStream);
-            using var bitmap = new Bitmap(outStream);
+            using Bitmap bitmap = new(outStream);
 
             return new Bitmap(bitmap);
         }
         // RenderTargetBitmap --> BitmapImage
         public static BitmapImage ConvertRenderTargetBitmapToBitmapImage(RenderTargetBitmap wbm)
         {
-            BitmapImage bmp = new BitmapImage();
-            using (MemoryStream stream = new MemoryStream())
+            BitmapImage bmp = new();
+            using (MemoryStream stream = new())
             {
-                BmpBitmapEncoder encoder = new BmpBitmapEncoder();
+                BmpBitmapEncoder encoder = new();
                 encoder.Frames.Add(BitmapFrame.Create(wbm));
                 encoder.Save(stream);
                 bmp.BeginInit();
@@ -89,12 +90,12 @@ namespace ImageManager.Tools
         // RenderTargetBitmap --> BitmapImage
         public static BitmapImage RenderTargetBitmapToBitmapImage(RenderTargetBitmap rtb)
         {
-            var renderTargetBitmap = rtb;
-            var bitmapImage = new BitmapImage();
-            var bitmapEncoder = new PngBitmapEncoder();
+            RenderTargetBitmap renderTargetBitmap = rtb;
+            BitmapImage bitmapImage = new();
+            PngBitmapEncoder bitmapEncoder = new();
             bitmapEncoder.Frames.Add(BitmapFrame.Create(renderTargetBitmap));
 
-            using (var stream = new MemoryStream())
+            using (MemoryStream stream = new())
             {
                 bitmapEncoder.Save(stream);
                 stream.Seek(0, SeekOrigin.Begin);
@@ -113,7 +114,7 @@ namespace ImageManager.Tools
         {
             BitmapSource m = (BitmapSource)imageSource;
 
-            Bitmap bmp = new Bitmap(m.PixelWidth, m.PixelHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); // 坑点：选Format32bppRgb将不带透明度
+            Bitmap bmp = new(m.PixelWidth, m.PixelHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); // 坑点：选Format32bppRgb将不带透明度
 
             System.Drawing.Imaging.BitmapData data = bmp.LockBits(
             new Rectangle(System.Drawing.Point.Empty, bmp.Size), System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
@@ -127,7 +128,7 @@ namespace ImageManager.Tools
         // BitmapImage --> byte[]
         public static byte[] BitmapImageToByteArray(BitmapImage bmp)
         {
-            byte[] bytearray = null;
+            byte[]? bytearray = null;
             try
             {
                 Stream smarket = bmp.StreamSource; ;
@@ -135,10 +136,8 @@ namespace ImageManager.Tools
                 {
                     //设置当前位置
                     smarket.Position = 0;
-                    using (BinaryReader br = new BinaryReader(smarket))
-                    {
-                        bytearray = br.ReadBytes((int)smarket.Length);
-                    }
+                    using BinaryReader br = new(smarket);
+                    bytearray = br.ReadBytes((int)smarket.Length);
                 }
             }
             catch (Exception ex)
@@ -152,26 +151,24 @@ namespace ImageManager.Tools
         // byte[] --> BitmapImage
         public static BitmapImage ByteArrayToBitmapImage(byte[] array)
         {
-            using (var ms = new MemoryStream(array))
-            {
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad; // here
-                image.StreamSource = ms;
-                image.EndInit();
-                image.Freeze();
-                return image;
-            }
+            using MemoryStream ms = new(array);
+            BitmapImage image = new();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad; // here
+            image.StreamSource = ms;
+            image.EndInit();
+            image.Freeze();
+            return image;
         }
 
         public static Bitmap ConvertByteArrayToBitmap(byte[] bytes)
         {
-            Bitmap img = null;
+            Bitmap? img = null;
             try
             {
                 if (bytes != null && bytes.Length != 0)
                 {
-                    MemoryStream ms = new MemoryStream(bytes);
+                    MemoryStream ms = new(bytes);
                     img = new Bitmap(ms);
                 }
             }
@@ -190,8 +187,8 @@ namespace ImageManager.Tools
         /// <returns></returns>
         public static Bitmap Resize(Bitmap bitmap, double rate)
         {
-            var width = (int)(bitmap.Width * rate);
-            var height = (int)(bitmap.Height * rate);
+            int width = (int)(bitmap.Width * rate);
+            int height = (int)(bitmap.Height * rate);
             return Resize(bitmap, width, height);
         }
 
@@ -218,9 +215,9 @@ namespace ImageManager.Tools
         {
             try
             {
-                var actualBitmap = new Bitmap(targetWidth, targetHeight);
+                Bitmap actualBitmap = new(targetWidth, targetHeight);
 
-                var g = Graphics.FromImage(actualBitmap);
+                Graphics g = Graphics.FromImage(actualBitmap);
                 //设置画布的描绘质量           
                 g.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
@@ -242,7 +239,7 @@ namespace ImageManager.Tools
 
         public static Bitmap Crop(Bitmap bitmap, int x, int y, int width, int height)
         {
-            var rect = new Rectangle(x, y, width, height);
+            Rectangle rect = new(x, y, width, height);
             return Crop(bitmap, rect);
         }
         /// <summary>
@@ -253,7 +250,7 @@ namespace ImageManager.Tools
         /// <returns></returns>
         public static Bitmap Crop(Bitmap src, Rectangle cropRect)
         {
-            Bitmap target = new Bitmap(cropRect.Width, cropRect.Height);
+            Bitmap target = new(cropRect.Width, cropRect.Height);
 
             using (Graphics g = Graphics.FromImage(target))
             {

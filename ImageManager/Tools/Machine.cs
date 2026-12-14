@@ -1,7 +1,7 @@
-﻿using ImageManager.Logging;
 using System.Management;
 using System.Security.Cryptography;
 using System.Text;
+using ImageManager.Logging;
 
 namespace ImageManager.Tools
 {
@@ -12,18 +12,21 @@ namespace ImageManager.Tools
         /// <summary>
         /// 机器码（缓存，WMI 查询较慢）
         /// </summary>
-        public static string GetMachineCode() => _machineCode.Value;
+        public static string GetMachineCode()
+        {
+            return _machineCode.Value;
+        }
 
         private static string ComputeMachineCode()
         {
-            var cpuId = GetCpuId();
-            var boardId = GetBoardId();
-            var hdId = GetHDId();
-            var rawCode = $"{cpuId}-{boardId}-{hdId}";
-            var hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(rawCode));
+            string cpuId = GetCpuId();
+            string boardId = GetBoardId();
+            string hdId = GetHDId();
+            string rawCode = $"{cpuId}-{boardId}-{hdId}";
+            byte[] hashBytes = MD5.HashData(Encoding.UTF8.GetBytes(rawCode));
 
-            var sb = new StringBuilder();
-            foreach (var b in hashBytes)
+            StringBuilder sb = new();
+            foreach (byte b in hashBytes)
             {
                 sb.Append(b.ToString("X2"));
             }
@@ -38,9 +41,9 @@ namespace ImageManager.Tools
         {
             try
             {
-                using var searcher = new ManagementObjectSearcher("select ProcessorId from Win32_Processor");
-                using var collection = searcher.Get();
-                foreach (var item in collection)
+                using ManagementObjectSearcher searcher = new("select ProcessorId from Win32_Processor");
+                using ManagementObjectCollection collection = searcher.Get();
+                foreach (ManagementBaseObject? item in collection)
                 {
                     return item["ProcessorId"]?.ToString()?.Trim() ?? "";
                 }
@@ -60,9 +63,9 @@ namespace ImageManager.Tools
         {
             try
             {
-                using var searcher = new ManagementObjectSearcher("SELECT UUID FROM Win32_ComputerSystemProduct");
-                using var collection = searcher.Get();
-                foreach (var item in collection)
+                using ManagementObjectSearcher searcher = new("SELECT UUID FROM Win32_ComputerSystemProduct");
+                using ManagementObjectCollection collection = searcher.Get();
+                foreach (ManagementBaseObject? item in collection)
                 {
                     return item["UUID"]?.ToString()?.Trim() ?? "";
                 }
@@ -82,23 +85,25 @@ namespace ImageManager.Tools
             try
             {
                 // "C:"
-                var systemDrive = Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\');
+                string systemDrive = Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\');
 
                 // 盘符 → 分区，取分区所在磁盘的索引
-                using var partSearcher = new ManagementObjectSearcher(
+                using ManagementObjectSearcher partSearcher = new(
                     $"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{systemDrive}'}} " +
                     "WHERE AssocClass = Win32_LogicalDiskToPartition");
-                using var partCollection = partSearcher.Get();
-                foreach (var partition in partCollection)
+                using ManagementObjectCollection partCollection = partSearcher.Get();
+                foreach (ManagementBaseObject? partition in partCollection)
                 {
-                    var diskIndex = partition["DiskIndex"];
+                    object diskIndex = partition["DiskIndex"];
 
                     // 磁盘索引 → 物理盘序列号
-                    using var diskSearcher = new ManagementObjectSearcher(
+                    using ManagementObjectSearcher diskSearcher = new(
                         $"select SerialNumber from Win32_DiskDrive where Index = {diskIndex}");
-                    using var diskCollection = diskSearcher.Get();
-                    foreach (var disk in diskCollection)
+                    using ManagementObjectCollection diskCollection = diskSearcher.Get();
+                    foreach (ManagementBaseObject? disk in diskCollection)
+                    {
                         return disk["SerialNumber"]?.ToString()?.Trim() ?? "";
+                    }
                 }
             }
             catch (Exception ex)
@@ -112,9 +117,9 @@ namespace ImageManager.Tools
         {
             try
             {
-                using var searcher = new ManagementObjectSearcher("select Caption from Win32_OperatingSystem");
-                using var collection = searcher.Get();
-                foreach (var item in collection)
+                using ManagementObjectSearcher searcher = new("select Caption from Win32_OperatingSystem");
+                using ManagementObjectCollection collection = searcher.Get();
+                foreach (ManagementBaseObject? item in collection)
                 {
                     return item["Caption"]?.ToString()?.Trim() ?? "";
                 }

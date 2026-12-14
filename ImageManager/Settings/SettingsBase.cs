@@ -1,6 +1,6 @@
-﻿using ImageManager.Logging;
 using System.ComponentModel;
 using System.Xml.Serialization;
+using ImageManager.Logging;
 using Timer = System.Timers.Timer;
 
 namespace ImageManager.Settings
@@ -41,13 +41,15 @@ namespace ImageManager.Settings
         public static T? Load<T>(string filePath) where T : SettingsBase
         {
             if (!File.Exists(filePath))
+            {
                 return null;
+            }
 
             try
             {
-                var xmlSerializer = new XmlSerializer(typeof(T));
-                using var fs = File.OpenRead(filePath);
-                var instance = (T)xmlSerializer.Deserialize(fs);
+                XmlSerializer xmlSerializer = new(typeof(T));
+                using FileStream fs = File.OpenRead(filePath);
+                T? instance = (T)xmlSerializer.Deserialize(fs);
                 return instance;
             }
             catch (Exception ex)
@@ -64,14 +66,16 @@ namespace ImageManager.Settings
         {
             try
             {
-                var directory = Path.GetDirectoryName(FilePath)!;
+                string directory = Path.GetDirectoryName(FilePath)!;
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                {
                     Directory.CreateDirectory(directory);
+                }
 
                 lock (_lock)
                 {
-                    var xmlSerializer = new XmlSerializer(GetType());
-                    using var fs = File.Create(FilePath);
+                    XmlSerializer xmlSerializer = new(GetType());
+                    using FileStream fs = File.Create(FilePath);
                     xmlSerializer.Serialize(fs, this);
                 }
             }
@@ -95,7 +99,10 @@ namespace ImageManager.Settings
         {
             base.OnPropertyChanged(propertyName);
             if (!AutoSave)
+            {
                 return;
+            }
+
             _saveUserSettingTimer.Stop();
             _saveUserSettingTimer.Start();
         }

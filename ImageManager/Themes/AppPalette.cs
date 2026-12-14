@@ -1,6 +1,6 @@
-using HandyControl.Themes;
 using System.Windows;
 using System.Windows.Media;
+using HandyControl.Themes;
 
 namespace ImageManager.Themes
 {
@@ -14,17 +14,23 @@ namespace ImageManager.Themes
         /// <summary>
         /// 注册默认（浅色）令牌，需在窗口解析资源前调用。
         /// </summary>
-        public static void Register() => Apply(ApplicationTheme.Light);
+        public static void Register()
+        {
+            Apply(ApplicationTheme.Light);
+        }
 
         /// <summary>
         /// 按明暗主题刷新令牌颜色。
         /// </summary>
         public static void Apply(ApplicationTheme theme)
         {
-            var resources = Application.Current?.Resources;
+            ResourceDictionary? resources = Application.Current?.Resources;
             if (resources == null)
+            {
                 return;
-            var dark = theme == ApplicationTheme.Dark;
+            }
+
+            bool dark = theme == ApplicationTheme.Dark;
             resources["AppPageBrush"] = Brush(dark ? "#1B1D21" : "#F6F7F9");
             resources["AppCardBrush"] = Brush(dark ? "#23262B" : "#FFFFFF");
             resources["AppSurfaceBrush"] = Brush(dark ? "#2C3037" : "#F0F2F5");
@@ -34,7 +40,7 @@ namespace ImageManager.Themes
 
         private static SolidColorBrush Brush(string hex)
         {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            SolidColorBrush brush = new((Color)ColorConverter.ConvertFromString(hex));
             brush.Freeze();
             return brush;
         }

@@ -1,12 +1,12 @@
-using ImageManager.Settings;
-using ImageManager.Tools;
-using StyletIoC;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Windows.Forms;
+using ImageManager.Settings;
+using ImageManager.Tools;
+using StyletIoC;
 
 namespace ImageManager.ViewModels
 {
@@ -15,13 +15,13 @@ namespace ImageManager.ViewModels
     /// </summary>
     public class SettingsItemViewModel : PropertyChangedBase
     {
-        private IContainer _container;
-        private IWindowManager _windowManager;
+        private readonly IContainer _container;
+        private readonly IWindowManager _windowManager;
 
         private readonly SettingsBase _data;
         private readonly PropertyInfo _property;
         private readonly SettingsItemAttribute _settingsItemAttribute;
-        private bool _isInteger;
+        private readonly bool _isInteger;
 
         public string DisplayName => _settingsItemAttribute.DisplayName;
         public string Description => _settingsItemAttribute.Description;
@@ -57,7 +57,7 @@ namespace ImageManager.ViewModels
             get => FormatNumber(NumberValue);
             set
             {
-                if (!double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed))
+                if (!double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out double parsed))
                 {
                     ErrorMessage = "请输入有效数字";
                     return;
@@ -91,7 +91,7 @@ namespace ImageManager.ViewModels
             _property = property;
             _settingsItemAttribute = settingsItemAttribute;
 
-            var rangeAttribute = property.GetCustomAttribute<RangeAttribute>();
+            RangeAttribute? rangeAttribute = property.GetCustomAttribute<RangeAttribute>();
             if (rangeAttribute != null)
             {
                 HasRange = true;
@@ -100,16 +100,21 @@ namespace ImageManager.ViewModels
                 _isInteger = IsIntegerType(property.PropertyType);
                 TickFrequency = _isInteger ? 1 : 0.01;
                 if (rangeAttribute.MinimumIsExclusive)
+                {
                     Minimum += TickFrequency;
+                }
+
                 if (rangeAttribute.MaximumIsExclusive)
+                {
                     Maximum -= TickFrequency;
+                }
 
                 RangeText = _isInteger
                     ? string.Format(CultureInfo.CurrentCulture, "{0:0} – {1:0}", Minimum, Maximum)
                     : string.Format(CultureInfo.CurrentCulture, "{0:0.00} – {1:0.00}", Minimum, Maximum);
             }
 
-            var editor = settingsItemAttribute.Editor;
+            SettingsEditorEnum editor = settingsItemAttribute.Editor;
             if (editor == SettingsEditorEnum.Auto)
             {
                 editor = InferEditor(property);
@@ -119,9 +124,11 @@ namespace ImageManager.ViewModels
 
         public void OpenFolder()
         {
-            var path = PathText;
+            string path = PathText;
             if (!Directory.Exists(path))
+            {
                 return;
+            }
 
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"")
             {
@@ -131,47 +138,52 @@ namespace ImageManager.ViewModels
 
         public void ChangeFolder()
         {
-            using var dialog = new FolderBrowserDialog
+            using FolderBrowserDialog dialog = new()
             {
                 Description = "选择存储位置",
                 SelectedPath = PathText,
                 ShowNewFolderButton = true
             };
             if (dialog.ShowDialog() != DialogResult.OK)
+            {
                 return;
-            var newPath = dialog.SelectedPath;
+            }
+
+            string newPath = dialog.SelectedPath;
             PathText = newPath;
         }
 
         private async void UpdateValue(object newValue)
         {
             ErrorMessage = "";
-            var oldValue = _property.GetValue(_data)!;
+            object oldValue = _property.GetValue(_data)!;
             newValue = Convert.ChangeType(newValue, _property.PropertyType, CultureInfo.InvariantCulture);
-            if (!ValidateValue(newValue, out var error))
+            if (!ValidateValue(newValue, out string? error))
             {
                 ErrorMessage = error;
                 return;
             }
-            if (Editor == SettingsEditorEnum.File || Editor == SettingsEditorEnum.Folder)
+            if (Editor is SettingsEditorEnum.File or SettingsEditorEnum.Folder)
             {
                 newValue = AppPaths.ResolvePath((string)newValue);
             }
 
             if (_settingsItemAttribute.AlertMessage != null)
             {
-                var alertTitle = _settingsItemAttribute.NoticeTitle ?? "警告";
-                var alertMessage = _settingsItemAttribute.AlertMessage;
-                var res = DialogViewModel.Show(_container, alertTitle, alertMessage, "确定", "取消");
+                string alertTitle = _settingsItemAttribute.NoticeTitle ?? "警告";
+                string alertMessage = _settingsItemAttribute.AlertMessage;
+                bool? res = DialogViewModel.Show(_container, alertTitle, alertMessage, "确定", "取消");
                 if (res != true)
+                {
                     return;
+                }
             }
 
             if (_settingsItemAttribute.OnValueChange != null)
             {
-                var method = _settingsItemAttribute.OnValueChangeMethod(_data)!;
+                OnValueChangeFunc method = _settingsItemAttribute.OnValueChangeMethod(_data)!;
                 string? errorMessage = null;
-                var result = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
+                bool result = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
                 {
                     return method(oldValue, newValue, _data, progress, out errorMessage, cancellationToken);
 
@@ -212,15 +224,17 @@ namespace ImageManager.ViewModels
             }
         }
 
-        private string FormatNumber(double value) =>
-            _isInteger
+        private string FormatNumber(double value)
+        {
+            return _isInteger
                 ? value.ToString("0", CultureInfo.CurrentCulture)
                 : value.ToString("0.00", CultureInfo.CurrentCulture);
+        }
 
         private bool ValidateValue(object? value, out string error)
         {
-            var results = new List<ValidationResult>();
-            var context = new ValidationContext(_data) { MemberName = _property.Name };
+            List<ValidationResult> results = [];
+            ValidationContext context = new(_data) { MemberName = _property.Name };
             if (!Validator.TryValidateProperty(value, context, results))
             {
                 error = string.Join("\n", results.Select(r => r.ErrorMessage)) ?? "无效值";
@@ -233,7 +247,10 @@ namespace ImageManager.ViewModels
 
         private static bool IsIntegerType(Type type)
         {
-            if (type is null) return false;
+            if (type is null)
+            {
+                return false;
+            }
 
             type = Nullable.GetUnderlyingType(type) ?? type;
 
@@ -250,25 +267,36 @@ namespace ImageManager.ViewModels
                 || type == typeof(BigInteger);
         }
 
-        private static bool IsNumericType(Type type) =>
-            IsIntegerType(type) ||
+        private static bool IsNumericType(Type type)
+        {
+            return IsIntegerType(type) ||
             type == typeof(float) || type == typeof(double) || type == typeof(decimal);
+        }
 
         private static SettingsEditorEnum InferEditor(PropertyInfo property)
         {
-            var type = property.PropertyType;
+            Type type = property.PropertyType;
             if (type == typeof(bool))
+            {
                 return SettingsEditorEnum.Toggle;
+            }
+
             if (IsNumericType(type))
+            {
                 return SettingsEditorEnum.Number;
+            }
+
             if (type.IsEnum)
+            {
                 return SettingsEditorEnum.Choice;
+            }
+
             if (type == typeof(string))
             {
-                var pathAttribute = property.GetCustomAttribute<FilePathAttribute>();
-                if (pathAttribute == null)
-                    return SettingsEditorEnum.Text;
-                return pathAttribute.Kind == SettingsPathKind.File
+                FilePathAttribute? pathAttribute = property.GetCustomAttribute<FilePathAttribute>();
+                return pathAttribute == null
+                    ? SettingsEditorEnum.Text
+                    : pathAttribute.Kind == SettingsPathKind.File
                     ? SettingsEditorEnum.File
                     : SettingsEditorEnum.Folder;
             }

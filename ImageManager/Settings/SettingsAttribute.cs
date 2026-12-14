@@ -72,11 +72,13 @@ namespace ImageManager.Settings
         public OnValueChangeFunc? OnValueChangeMethod(object obj)
         {
             if (string.IsNullOrWhiteSpace(OnValueChange))
+            {
                 return null;
+            }
 
-            var targetType = obj.GetType();
+            Type targetType = obj.GetType();
 
-            var method = targetType.GetMethod(
+            MethodInfo method = targetType.GetMethod(
                 OnValueChange,
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static,
                 null,

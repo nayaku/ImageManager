@@ -36,34 +36,47 @@ namespace ImageManager.Settings
         protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
         {
             if (value is not string text || string.IsNullOrWhiteSpace(text))
+            {
                 return Error("路径不能为空");
+            }
 
             if (text.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+            {
                 return Error("路径包含非法字符");
+            }
 
             try
             {
                 if (Kind == SettingsPathKind.Folder)
                 {
                     if (File.Exists(text))
+                    {
                         return Error("路径指向的是文件");
+                    }
 
                     if (!Directory.Exists(text))
                     {
                         if (MustExist)
+                        {
                             return Error("目录不存在");
+                        }
+
                         Directory.CreateDirectory(text);
                     }
                 }
                 else
                 {
                     if (Directory.Exists(text))
+                    {
                         return Error("路径指向的是目录");
+                    }
 
                     if (!File.Exists(text) && MustExist)
+                    {
                         return Error("文件不存在");
+                    }
 
-                    var parent = Path.GetDirectoryName(text);
+                    string? parent = Path.GetDirectoryName(text);
                     if (!string.IsNullOrEmpty(parent))
                     {
                         if (!Directory.Exists(parent))
@@ -85,6 +98,9 @@ namespace ImageManager.Settings
             return ValidationResult.Success;
         }
 
-        private ValidationResult Error(string fallback) => new(ErrorMessage ?? fallback);
+        private ValidationResult Error(string fallback)
+        {
+            return new(ErrorMessage ?? fallback);
+        }
     }
 }

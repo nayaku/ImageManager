@@ -1,6 +1,6 @@
-﻿using ImageManager.Data.Model;
-using ImageManager.Settings;
 using System.Security;
+using ImageManager.Data.Model;
+using ImageManager.Settings;
 
 namespace ImageManager.Data
 {
@@ -10,12 +10,12 @@ namespace ImageManager.Data
         /// 预计外部存档中图片的数量
         /// </summary>
         private const int EstimatedArchiveEntryCount = 100;
-        private UserSettingsData _userSettingData;
-        private ImageContext _context;
+        private readonly UserSettingsData _userSettingData;
+        private readonly ImageContext _context;
         private int _notPictureNum = 0;
         private int _errorNum = 0;
         private int _archiveNum = 0;
-        private List<string> _pictureFiles = [];
+        private readonly List<string> _pictureFiles = [];
 
         public AddPictureProcessor(UserSettingsData userSettingData, ImageContext context)
         {
@@ -29,21 +29,24 @@ namespace ImageManager.Data
         {
             // 先遍历一遍，把文件都找出来
             // 然后遍历文件，找出受支持格式的图片
-            foreach (var dirFile in dirFiles)
+            foreach (string dirFile in dirFiles)
             {
                 if (cancellationToken.IsCancellationRequested)
+                {
                     return null;
+                }
+
                 CollectFiles(dirFile, progress, cancellationToken);
             }
 
             // 遍历文件，读取图片
-            var pictures = ProcessFiles(progress, cancellationToken);
+            List<Picture> pictures = ProcessFiles(progress, cancellationToken);
             if (cancellationToken.IsCancellationRequested)
             {
                 Cleanup(pictures, _pictureFiles.Count, progress);
                 return null;
             }
-            var result = new AddPictureProcessorResult
+            AddPictureProcessorResult result = new()
             {
                 Pictures = pictures,
                 NotPictureNum = _notPictureNum,
@@ -57,7 +60,9 @@ namespace ImageManager.Data
             ProcessProgress progress, CancellationToken cancellationToken)
         {
             if (cancellationToken.IsCancellationRequested)
+            {
                 return;
+            }
 
             if (File.Exists(currentPath))
             {
@@ -68,16 +73,19 @@ namespace ImageManager.Data
             progress.Report((0, $"正在查找{currentPath}下的文件..."));
             try
             {
-                foreach (var file in Directory.EnumerateFiles(currentPath))
+                foreach (string file in Directory.EnumerateFiles(currentPath))
                 {
                     if (cancellationToken.IsCancellationRequested)
+                    {
                         return;
+                    }
+
                     CollectFiles(file, progress, cancellationToken);
                 }
             }
             catch (Exception ex) when (ex is PathTooLongException
-                || ex is SecurityException
-                || ex is UnauthorizedAccessException)
+                or SecurityException
+                or UnauthorizedAccessException)
             {
                 // 跳过
             }
@@ -85,35 +93,38 @@ namespace ImageManager.Data
 
         private List<Picture> ProcessFiles(ProcessProgress progress, CancellationToken cancellationToken)
         {
-            var pictures = new List<Picture>();
+            List<Picture> pictures = [];
             _archiveNum = _pictureFiles.Count(p => p.EndsWith(PictureDataArchive.Extension,
                 StringComparison.OrdinalIgnoreCase));
             // 推测最大的文件数
-            var estimatedFileCount = _pictureFiles.Count - _archiveNum
-                + _archiveNum * EstimatedArchiveEntryCount;
+            int estimatedFileCount = _pictureFiles.Count - _archiveNum
+                + (_archiveNum * EstimatedArchiveEntryCount);
 
-            var count = 0;
-            var pictureFactory = new PictureFactory(_userSettingData, _context);
+            int count = 0;
+            PictureFactory pictureFactory = new(_userSettingData, _context);
             // 遍历文件
-            foreach (var file in _pictureFiles)
+            foreach (string file in _pictureFiles)
             {
                 if (cancellationToken.IsCancellationRequested)
+                {
                     return pictures;
+                }
+
                 progress.Report((count / (double)estimatedFileCount * 100, $"正在处理{file}..."));
 
                 try
                 {
                     if (PictureDataArchive.IsPictureDataArchiveFile(file))
                     {
-                        var pictureDataArchive = new PictureDataArchive(_userSettingData, _context, file);
-                        var progressInner = new Progress<ProgressInfo>((info) =>
+                        PictureDataArchive pictureDataArchive = new(_userSettingData, _context, file);
+                        Progress<(double progress, string text)> progressInner = new((info) =>
                         {
-                            var newProgress = (info.progress * EstimatedArchiveEntryCount + count)
+                            double newProgress = ((info.progress * EstimatedArchiveEntryCount) + count)
                                 / estimatedFileCount * 100.0;
-                            var text = $"正在处理{file}...";
+                            string text = $"正在处理{file}...";
                             progress.Report((newProgress, text));
                         });
-                        var picturesInner = pictureDataArchive.Load(progressInner,
+                        List<Picture> picturesInner = pictureDataArchive.Load(progressInner,
                             pictures.AsReadOnly(),
                             cancellationToken);
                         pictures.AddRange(picturesInner);
@@ -124,7 +135,7 @@ namespace ImageManager.Data
                     }
                     else if (PictureFactory.IsPictureFile(file))
                     {
-                        var picture = pictureFactory.CreateTempPicture(file, pictures.AsReadOnly(), false);
+                        Picture picture = pictureFactory.CreateTempPicture(file, pictures.AsReadOnly(), false);
                         pictures.Add(picture);
                         count += 1;
                     }
@@ -145,7 +156,7 @@ namespace ImageManager.Data
         {
             for (int i = pictures.Count - 1; i >= 0; i--)
             {
-                var picture = pictures[i];
+                Picture picture = pictures[i];
                 progress.Report((100.0 * i / FileCount, $"正在清理{picture.Path}..."));
             }
         }

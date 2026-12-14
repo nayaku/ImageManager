@@ -1,3 +1,9 @@
+using System.Windows;
+using System.Windows.Forms;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using HandyControl.Controls;
 using HandyControl.Data;
 using HandyControl.Themes;
@@ -9,12 +15,6 @@ using ImageManager.Tools;
 using ImageManager.Tools.Extension;
 using ImageManager.Windows;
 using StyletIoC;
-using System.Windows;
-using System.Windows.Forms;
-using System.Windows.Input;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Application = System.Windows.Application;
 using Clipboard = System.Windows.Clipboard;
 using DataFormats = System.Windows.DataFormats;
@@ -33,9 +33,9 @@ namespace ImageManager.ViewModels
         private const int WM_NCLBUTTONDOWN = 0x00A1;
         private const int WM_NCRBUTTONDOWN = 0x00A4;
 
-        private ImageContext _context;
-        private IWindowManager _windowManager;
-        private IContainer _container;
+        private readonly ImageContext _context;
+        private readonly IWindowManager _windowManager;
+        private readonly IContainer _container;
 
         [Inject]
         public UserSettingsData UserSettingData { get; set; }
@@ -62,12 +62,9 @@ namespace ImageManager.ViewModels
 
         public void Loaded()
         {
-            var res = !HotKey.Regist((Window)View,
+            bool res = !HotKey.Regist((Window)View,
                 HotKey.KeyModifiers.Ctrl | HotKey.KeyModifiers.Shift | HotKey.KeyModifiers.Alt,
-                Key.X, () =>
-            {
-                ScreenShot();
-            });
+                Key.X, ScreenShot);
             // 注册失败
             if (!res)
             {
@@ -89,7 +86,7 @@ namespace ImageManager.ViewModels
 
         private void RegisterWndProcHook()
         {
-            var source = HwndSource.FromHwnd(new WindowInteropHelper((Window)View).Handle);
+            HwndSource source = HwndSource.FromHwnd(new WindowInteropHelper((Window)View).Handle);
             source?.AddHook((nint hwnd, int msg, nint wParam, nint lParam, ref bool handled) =>
             {
                 // 点击非客户区（标题栏）时清除搜索栏焦点。
@@ -107,18 +104,20 @@ namespace ImageManager.ViewModels
         /// </summary>
         private void RestoreOrClearStickers()
         {
-            var folder = UserSettingData.StickerFolderPath;
+            string folder = UserSettingData.StickerFolderPath;
             if (!Directory.Exists(folder))
+            {
                 return;
+            }
 
             if (UserSettingData.RestoreStickerOnStartup)
             {
-                var validFiles = new HashSet<string>();
-                foreach (var fileName in UserSettingData.Stickers.ToList())
+                HashSet<string> validFiles = [];
+                foreach (string? fileName in UserSettingData.Stickers.ToList())
                 {
-                    var imagePath = Path.Join(folder, fileName);
-                    var statePath = Path.Join(folder, fileName + ".xml");
-                    var state = SettingsBase.Load<StickerStateData>(statePath);
+                    string imagePath = Path.Join(folder, fileName);
+                    string statePath = Path.Join(folder, fileName + ".xml");
+                    StickerStateData? state = SettingsBase.Load<StickerStateData>(statePath);
                     if (state != null && File.Exists(imagePath))
                     {
                         validFiles.Add(fileName);
@@ -132,7 +131,7 @@ namespace ImageManager.ViewModels
                     }
                 }
                 // 删除未被任何贴片引用的孤儿文件（图片与 xml）
-                foreach (var file in Directory.GetFiles(folder))
+                foreach (string file in Directory.GetFiles(folder))
                 {
                     if (!validFiles.Contains(Path.GetFileName(file)))
                     {
@@ -151,7 +150,7 @@ namespace ImageManager.ViewModels
             {
                 // 不还原：清空登记与全部 STMP 文件
                 UserSettingData.Stickers.Clear();
-                foreach (var file in Directory.GetFiles(folder))
+                foreach (string file in Directory.GetFiles(folder))
                 {
                     try
                     {
@@ -167,16 +166,22 @@ namespace ImageManager.ViewModels
 
         public void UpdateSearchedLabels()
         {
-            var query = _context.Labels.AsQueryable();
-            var searchText = SearchText?.Trim();
+            IQueryable<Label> query = _context.Labels.AsQueryable();
+            string? searchText = SearchText?.Trim();
             if (!string.IsNullOrEmpty(searchText))
+            {
                 query = query.Where(l => l.Name.Contains(searchText));
+            }
+
             SearchedLabels = query.OrderByDescending(l => l.Num).ToList();
         }
         public void LabelClick(Label label)
         {
             if (!MainPageViewModel.FilterLabels.Contains(label))
+            {
                 MainPageViewModel.FilterLabels.Add(label);
+            }
+
             SearchText = string.Empty;
         }
         public void SearchBarGotFocus()
@@ -217,7 +222,10 @@ namespace ImageManager.ViewModels
             set
             {
                 if (UserSettingData.ThemeMode == value)
+                {
                     return;
+                }
+
                 UserSettingData.ThemeMode = value;
                 AppTheme.Apply(value, UserSettingData.AccentIndex);
                 RefreshSystemAccent();
@@ -237,10 +245,10 @@ namespace ImageManager.ViewModels
 
         private void RefreshSystemAccent()
         {
-            var brush = ThemeManager.Current.GetAccentColorFromSystem();
+            Brush? brush = ThemeManager.Current.GetAccentColorFromSystem();
             if (brush != null)
             {
-                var copy = brush.Clone();
+                Brush copy = brush.Clone();
                 copy.Freeze();
                 brush = copy;
             }
@@ -256,14 +264,20 @@ namespace ImageManager.ViewModels
             set
             {
                 if (UserSettingData.AccentIndex == value)
+                {
                     return;
+                }
+
                 UserSettingData.AccentIndex = value;
                 AppTheme.ApplyAccent(value);
                 UserSettingData.Flush();
             }
         }
 
-        public void ChangeTheme(ThemeMode mode) => ThemeMode = mode;
+        public void ChangeTheme(ThemeMode mode)
+        {
+            ThemeMode = mode;
+        }
 
         /// <summary>
         /// 切换强调色。参数来自 XAML 的字符串序号，这里自行解析。
@@ -272,9 +286,14 @@ namespace ImageManager.ViewModels
         public void ChangeAccent(string index)
         {
             if (!IsAccentSelectable)
+            {
                 return;
-            if (int.TryParse(index, out var value))
+            }
+
+            if (int.TryParse(index, out int value))
+            {
                 AccentIndex = value;
+            }
         }
 
         /// <summary>
@@ -304,22 +323,25 @@ namespace ImageManager.ViewModels
 
         public async Task AddPicturesInnerAsync(List<string> dirFiles)
         {
-            var addPictureResult = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
+            AddPictureProcessor.AddPictureProcessorResult? addPictureResult = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
             {
-                using var context = _container.Get<ImageContext>();
-                var addPictureProcessor = new AddPictureProcessor(UserSettingData, context);
+                using ImageContext context = _container.Get<ImageContext>();
+                AddPictureProcessor addPictureProcessor = new(UserSettingData, context);
                 return addPictureProcessor.Process(dirFiles, progress, cancellationToken);
             });
             if (addPictureResult == null)
+            {
                 return;
-            var (pictures, notPictureNum, errorNum, archiveNum) = addPictureResult.Value;
+            }
+
+            (List<Data.Model.Picture>? pictures, int notPictureNum, int errorNum, int archiveNum) = addPictureResult.Value;
             // 准备完成，等待用户选择需要添加的图片
-            var samePictureNum = pictures.Count(p => p.SamePicture?.Count > 0);
-            var similarPictureNum = pictures.Count(p => p.SimilarPictures?.Count > 0);
-            var message = $"共扫描到{pictures.Count}张图片（来自{archiveNum}个图库文件），" +
+            int samePictureNum = pictures.Count(p => p.SamePicture?.Count > 0);
+            int similarPictureNum = pictures.Count(p => p.SimilarPictures?.Count > 0);
+            string message = $"共扫描到{pictures.Count}张图片（来自{archiveNum}个图库文件），" +
                 $"跳过{notPictureNum}个非图片文件和{errorNum}个处理失败的文件；" +
                 $"其中重复{samePictureNum}张、相似{similarPictureNum}张。";
-            var addImageViewModel = new AddImageViewModel(pictures, message, AddPictureSuccess, _context);
+            AddImageViewModel addImageViewModel = new(pictures, message, AddPictureSuccess, _context);
             _container.BuildUpEx(addImageViewModel);
             _windowManager.ShowWindow(addImageViewModel);
             //var progressViewModel = new ProgressViewModel((progress, cancellationToken) =>
@@ -349,7 +371,7 @@ namespace ImageManager.ViewModels
 
         private void AddPictureSuccess(object? sender, int pictureNum)
         {
-            var growlInfo = new GrowlInfo()
+            GrowlInfo growlInfo = new()
             {
                 ConfirmStr = "更新",
                 CancelStr = "取消",
@@ -374,11 +396,11 @@ namespace ImageManager.ViewModels
         /// </summary>
         public void AddPictures()
         {
-            var dialog = new OpenFileDialog
+            OpenFileDialog dialog = new()
             {
                 Multiselect = true
             };
-            var res = dialog.ShowDialog();
+            DialogResult res = dialog.ShowDialog();
             if (res != DialogResult.OK)
             {
                 return;
@@ -408,10 +430,10 @@ namespace ImageManager.ViewModels
             else if (e.Data.GetDataPresent(DataFormats.Bitmap) &&
                      e.Data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
             {
-                var tempFile = Path.GetTempFileName();
-                using (var fileStream = new FileStream(tempFile, FileMode.Create))
+                string tempFile = Path.GetTempFileName();
+                using (FileStream fileStream = new(tempFile, FileMode.Create))
                 {
-                    var encoder = new PngBitmapEncoder();
+                    PngBitmapEncoder encoder = new();
                     encoder.Frames.Add(BitmapFrame.Create(bitmap));
                     encoder.Save(fileStream);
                 }
@@ -419,9 +441,11 @@ namespace ImageManager.ViewModels
             }
             else if (e.Data.GetDataPresent("FileContents"))
             {
-                var tempFile = VirtualFileHelper.SaveVirtualFileToDisk(e.Data);
+                string[] tempFile = VirtualFileHelper.SaveVirtualFileToDisk(e.Data);
                 if (tempFile.Length > 0)
+                {
                     AddPicturesInnerAsync([.. tempFile]);
+                }
             }
         }
 
@@ -430,8 +454,8 @@ namespace ImageManager.ViewModels
         /// </summary>
         public void AddFolders()
         {
-            var dialog = new FolderBrowserDialog();
-            var result = dialog.ShowDialog();
+            FolderBrowserDialog dialog = new();
+            DialogResult result = dialog.ShowDialog();
             if (result == DialogResult.OK)
             {
                 // 扫描和准备文件
@@ -449,24 +473,22 @@ namespace ImageManager.ViewModels
             {
                 return null;
             }
-            var image = Clipboard.GetImage();
-            if (image == null)
-            {
-                return null;
-            }
-            return image;
+            BitmapSource image = Clipboard.GetImage();
+            return image ?? null;
         }
 
         public void AddClipboardImage()
         {
-            var image = GetImageFromClipboard();
+            BitmapSource? image = GetImageFromClipboard();
             if (image == null)
-                return;
-            // 保存到临时文件
-            var tempFile = Path.GetTempFileName();
-            using (var fileStream = new FileStream(tempFile, FileMode.Create))
             {
-                var encoder = new PngBitmapEncoder();
+                return;
+            }
+            // 保存到临时文件
+            string tempFile = Path.GetTempFileName();
+            using (FileStream fileStream = new(tempFile, FileMode.Create))
+            {
+                PngBitmapEncoder encoder = new();
                 encoder.Frames.Add(BitmapFrame.Create(image));
                 encoder.Save(fileStream);
             }
@@ -475,11 +497,14 @@ namespace ImageManager.ViewModels
 
         public void StickClipboardImage()
         {
-            var image = GetImageFromClipboard();
+            BitmapSource? image = GetImageFromClipboard();
             if (image == null)
+            {
                 return;
-            var bitmap = ImageUtility.ImageSourceToBitmap(image);
-            var stickerViewModel = new StickerViewModel(bitmap);
+            }
+
+            System.Drawing.Bitmap bitmap = ImageUtility.ImageSourceToBitmap(image);
+            StickerViewModel stickerViewModel = new(bitmap);
             _windowManager.ShowWindow(stickerViewModel);
         }
 
@@ -489,12 +514,12 @@ namespace ImageManager.ViewModels
         public void ImportData()
         {
             // 选择要导入的文件
-            var dialog = new OpenFileDialog
+            OpenFileDialog dialog = new()
             {
                 Filter = "数据库文件|*" + PictureDataArchive.Extension,
                 Multiselect = true,
             };
-            var result = dialog.ShowDialog();
+            DialogResult result = dialog.ShowDialog();
             if (result != DialogResult.OK)
             {
                 return;
@@ -505,16 +530,19 @@ namespace ImageManager.ViewModels
 
         private async void ExportDataAsync(string dataFilePath)
         {
-            var ret = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
+            bool ret = await ProgressViewModel.RunAsync(_windowManager, (progress, cancellationToken) =>
             {
-                using var context = _container.Get<ImageContext>();
-                var pictureDataArchive = new PictureDataArchive(UserSettingData, context, dataFilePath);
+                using ImageContext context = _container.Get<ImageContext>();
+                PictureDataArchive pictureDataArchive = new(UserSettingData, context, dataFilePath);
                 pictureDataArchive.Save(context.Pictures, progress, cancellationToken);
                 return true;
             });
             if (!ret)
+            {
                 return;
-            var growlInfo = new GrowlInfo()
+            }
+
+            GrowlInfo growlInfo = new()
             {
                 ConfirmStr = "打开输出目录",
                 CancelStr = "取消",
@@ -540,11 +568,11 @@ namespace ImageManager.ViewModels
         public void ExportData()
         {
             // 选择要导出到的文件夹和文件名
-            var dialog = new SaveFileDialog
+            SaveFileDialog dialog = new()
             {
                 Filter = "数据库文件|*" + PictureDataArchive.Extension,
             };
-            var result = dialog.ShowDialog();
+            DialogResult result = dialog.ShowDialog();
             if (result != DialogResult.OK)
             {
                 return;
@@ -559,7 +587,7 @@ namespace ImageManager.ViewModels
         {
             if (IsHideWhenScreenShoot)
             {
-                var preWindowState = WindowState;
+                WindowState preWindowState = WindowState;
                 if (preWindowState != WindowState.Minimized)
                 {
                     WindowState = WindowState.Minimized;
@@ -584,12 +612,12 @@ namespace ImageManager.ViewModels
         }
         public void CheckUpdate()
         {
-            var updateViewModel = new UpdateViewModel();
+            UpdateViewModel updateViewModel = new();
             _windowManager.ShowWindow(updateViewModel);
         }
         public void About()
         {
-            var aboutViewModel = new AboutViewModel();
+            AboutViewModel aboutViewModel = new();
             _windowManager.ShowWindow(aboutViewModel);
         }
 
@@ -598,7 +626,7 @@ namespace ImageManager.ViewModels
         /// </summary>
         public void OpenSettings()
         {
-            var settingsViewModel = new SettingsViewModel();
+            SettingsViewModel settingsViewModel = new();
             _container.BuildUpEx(settingsViewModel);
             _windowManager.ShowWindow(settingsViewModel);
         }
@@ -606,10 +634,10 @@ namespace ImageManager.ViewModels
 
         private async void CheckUpdateAsync()
         {
-            var updateViewModel = new UpdateViewModel();
+            UpdateViewModel updateViewModel = new();
             if (await updateViewModel.NeedUpdateAsync())
             {
-                var growlInfo = new GrowlInfo()
+                GrowlInfo growlInfo = new()
                 {
                     ConfirmStr = "更新",
                     CancelStr = "取消",
@@ -617,7 +645,10 @@ namespace ImageManager.ViewModels
                     ActionBeforeClose = isConfirmed =>
                     {
                         if (isConfirmed)
+                        {
                             _windowManager.ShowWindow(updateViewModel);
+                        }
+
                         return true;
 
                     },

@@ -1,6 +1,6 @@
-﻿using ImageManager.Tools.Extension;
-using StyletIoC;
 using System.Windows.Input;
+using ImageManager.Tools.Extension;
+using StyletIoC;
 
 namespace ImageManager.ViewModels
 {
@@ -21,14 +21,14 @@ namespace ImageManager.ViewModels
         }
         public void OK(string okString)
         {
-            var ok = bool.Parse(okString);
+            bool ok = bool.Parse(okString);
             RequestClose(ok);
         }
         public static bool? Show(IContainer container, string title, string message, string confirmText,
             string cancelText = "", string confirmButtonStyle = "ButtonPrimary",
             string cancelButtonStyle = "ButtonDefault")
         {
-            var vm = new DialogViewModel
+            DialogViewModel vm = new()
             {
                 Title = title,
                 Message = message,
@@ -38,7 +38,7 @@ namespace ImageManager.ViewModels
                 CancelButtonStyle = cancelButtonStyle
             };
             container.BuildUpEx(vm);
-            var windowManager = container.Get<IWindowManager>();
+            IWindowManager windowManager = container.Get<IWindowManager>();
             bool? res = null;
             Execute.OnUIThreadSync(() => res = windowManager.ShowDialog(vm));
             return res;

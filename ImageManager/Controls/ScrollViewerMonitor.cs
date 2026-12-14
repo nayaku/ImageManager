@@ -1,7 +1,7 @@
-using ImageManager.Tools.Helper;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using ImageManager.Tools.Helper;
 
 namespace ImageManager.Controls
 {
@@ -31,7 +31,7 @@ namespace ImageManager.Controls
         }
         private static void Element_Loaded(object sender, RoutedEventArgs e)
         {
-            var element = sender as FrameworkElement;
+            FrameworkElement? element = sender as FrameworkElement;
             element.Loaded -= Element_Loaded;
             element.IsVisibleChanged += Element_IsVisibleChanged;
             SetScrollViewerEvent(element);
@@ -40,7 +40,7 @@ namespace ImageManager.Controls
         {
             if (scrollViewer.VerticalOffset >= scrollViewer.ScrollableHeight - 40)
             {
-                var command = GetAtEndCommand(scrollViewer);
+                ICommand command = GetAtEndCommand(scrollViewer);
                 if (command != null && command.CanExecute(null))
                 {
                     command.Execute(null);
@@ -49,19 +49,22 @@ namespace ImageManager.Controls
         }
         private static void SetScrollViewerEvent(DependencyObject dependencyObject)
         {
-            var scrollViewer = dependencyObject as ScrollViewer ??
+            ScrollViewer? scrollViewer = dependencyObject as ScrollViewer ??
                 ControlsSearchHelper.GetChildObject<ScrollViewer>(dependencyObject, onlyVisible: true);
             if (scrollViewer == null)
+            {
                 return;
+            }
+
             scrollViewer.ScrollChanged += (sender, e) => ScrollViewer_ScrollChanged(dependencyObject, sender, e);
             FirstCheck(scrollViewer);
         }
         private static void ScrollViewer_ScrollChanged(DependencyObject dependencyObject, object sender, ScrollChangedEventArgs e)
         {
-            var scrollViewer = sender as ScrollViewer;
+            ScrollViewer? scrollViewer = sender as ScrollViewer;
             if (e.VerticalOffset >= scrollViewer.ScrollableHeight - 40)
             {
-                var command = GetAtEndCommand(dependencyObject);
+                ICommand command = GetAtEndCommand(dependencyObject);
                 if (command != null && command.CanExecute(null))
                 {
                     command.Execute(null);
@@ -70,9 +73,11 @@ namespace ImageManager.Controls
         }
         private static void Element_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            var element = sender as FrameworkElement;
+            FrameworkElement? element = sender as FrameworkElement;
             if (element.IsVisible)
+            {
                 SetScrollViewerEvent(element);
+            }
         }
     }
 }

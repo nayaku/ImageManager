@@ -1,8 +1,11 @@
-﻿using ImageManager.Data;
+using System.Drawing;
+using System.Text;
+using FreeImageAPI;
+using ImageManager.Data;
+using ImageManager.Data.Model;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Shipwreck.Phash;
 using Shipwreck.Phash.Bitmaps;
-using System.Text;
 
 #nullable disable
 
@@ -36,19 +39,19 @@ namespace ImageManager.Migrations
         {
             base.PostUp(context);
             // 更新图片的Hash
-            foreach (var picture in context.Pictures)
+            foreach (Picture picture in context.Pictures)
             {
                 // md5
-                var md5String = Encoding.ASCII.GetString(picture.Hash);
-                var md5 = Convert.FromHexString(md5String);
+                string md5String = Encoding.ASCII.GetString(picture.Hash);
+                byte[] md5 = Convert.FromHexString(md5String);
                 picture.Hash = md5;
 
                 // phash
-                var filePath = Path.Join(picture.ImageFolderPath, picture.Path);
-                var fif = FreeImageAPI.FREE_IMAGE_FORMAT.FIF_UNKNOWN;
-                using var bitmap = FreeImageAPI.FreeImage.LoadBitmap(filePath, FreeImageAPI.FREE_IMAGE_LOAD_FLAGS.DEFAULT, ref fif);
+                string filePath = Path.Join(picture.ImageFolderPath, picture.Path);
+                FREE_IMAGE_FORMAT fif = FreeImageAPI.FREE_IMAGE_FORMAT.FIF_UNKNOWN;
+                using Bitmap bitmap = FreeImageAPI.FreeImage.LoadBitmap(filePath, FreeImageAPI.FREE_IMAGE_LOAD_FLAGS.DEFAULT, ref fif);
                 // 相似判断
-                var phash = ImagePhash.ComputeDigest(bitmap.ToLuminanceImage()).Coefficients;
+                byte[] phash = ImagePhash.ComputeDigest(bitmap.ToLuminanceImage()).Coefficients;
                 picture.WeakHash = phash;
             }
             context.SaveChanges();

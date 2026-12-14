@@ -16,7 +16,10 @@ namespace ImageManager.ViewModels
             set
             {
                 if (Item.AcceptToAdd == value)
+                {
                     return;
+                }
+
                 Item.AcceptToAdd = value;
                 // 这两个属性由 Item 推导，Fody 侦测不到依赖，手动通知
                 NotifyOfPropertyChange(nameof(IsRejected));

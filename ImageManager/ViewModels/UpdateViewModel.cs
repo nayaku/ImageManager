@@ -1,9 +1,9 @@
-using Downloader;
-using Newtonsoft.Json.Linq;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
+using Downloader;
+using Newtonsoft.Json.Linq;
 
 namespace ImageManager.ViewModels
 {
@@ -37,7 +37,7 @@ namespace ImageManager.ViewModels
         /// <summary>
         /// 解析后的更新日志，每个版本一条。
         /// </summary>
-        public BindableCollection<ReleaseNote> ReleaseNotes { get; } = new();
+        public BindableCollection<ReleaseNote> ReleaseNotes { get; } = [];
 
         /// <summary>
         /// 更新日志里包含的版本数。
@@ -73,19 +73,22 @@ namespace ImageManager.ViewModels
             get
             {
                 if (TotalBytes <= 0)
+                {
                     return string.Empty;
-                var text = $"{FormatSize(ReceivedBytes)} / {FormatSize(TotalBytes)}";
+                }
+
+                string text = $"{FormatSize(ReceivedBytes)} / {FormatSize(TotalBytes)}";
                 if (BytesPerSecond > 0 && ReceivedBytes < TotalBytes)
                 {
-                    var remain = (TotalBytes - ReceivedBytes) / BytesPerSecond;
+                    double remain = (TotalBytes - ReceivedBytes) / BytesPerSecond;
                     text += $"　·　{FormatRemaining(remain)}";
                 }
                 return text;
             }
         }
 
-        private string _downloadUrl;
-        private CancellationTokenSource _cancellationTokenSource = new();
+        private string? _downloadUrl;
+        private readonly CancellationTokenSource _cancellationTokenSource = new();
 
         /// <summary>
         /// 判断是否需要更新
@@ -95,12 +98,12 @@ namespace ImageManager.ViewModels
         {
             try
             {
-                using var client = GetGithubHttpClient();
-                var response = await client.GetAsync("releases/latest");
-                var version = App.AppVersion;
-                var json = await response.Content.ReadAsStringAsync();
-                var jsonObject = JObject.Parse(json);
-                var latestVersion = new Version((string)jsonObject["tag_name"]);
+                using HttpClient client = GetGithubHttpClient();
+                HttpResponseMessage response = await client.GetAsync("releases/latest");
+                Version version = App.AppVersion;
+                string json = await response.Content.ReadAsStringAsync();
+                JObject jsonObject = JObject.Parse(json);
+                Version latestVersion = new((string)jsonObject["tag_name"]);
                 LatestVersion = latestVersion.ToString();
                 if (latestVersion > version)
                 {
@@ -128,8 +131,8 @@ namespace ImageManager.ViewModels
 
         private HttpClient GetGithubHttpClient()
         {
-            var url = "https://api.github.com/repos/nayaku/ImageManager/";
-            var client = new HttpClient
+            string url = "https://api.github.com/repos/nayaku/ImageManager/";
+            HttpClient client = new()
             {
                 BaseAddress = new Uri(url)
             };
@@ -141,19 +144,19 @@ namespace ImageManager.ViewModels
 
         private async Task GetUpdateLogAsync(bool includeHistory)
         {
-            var pageNum = 30;
-            using var client = GetGithubHttpClient();
-            for (var idx = 1; ; idx++)
+            int pageNum = 30;
+            using HttpClient client = GetGithubHttpClient();
+            for (int idx = 1; ; idx++)
             {
-                var url = $"releases?page={idx}&&per_page={pageNum}";
-                var response = await client.GetAsync(url);
-                var json = await response.Content.ReadAsStringAsync();
-                var jsonArray = JArray.Parse(json);
-                foreach (var releasejson in jsonArray)
+                string url = $"releases?page={idx}&&per_page={pageNum}";
+                HttpResponseMessage response = await client.GetAsync(url);
+                string json = await response.Content.ReadAsStringAsync();
+                JArray jsonArray = JArray.Parse(json);
+                foreach (JToken releasejson in jsonArray)
                 {
-                    var versionText = (string)releasejson["tag_name"];
-                    var isCurrent = IsSameVersion(versionText);
-                    var published_at = DateTime.Parse((string)releasejson["published_at"]);
+                    string? versionText = (string)releasejson["tag_name"];
+                    bool isCurrent = IsSameVersion(versionText);
+                    DateTime published_at = DateTime.Parse((string)releasejson["published_at"]);
                     ReleaseNotes.Add(new ReleaseNote
                     {
                         Version = versionText,
@@ -165,11 +168,15 @@ namespace ImageManager.ViewModels
                     UpdateLogVersionCount = ReleaseNotes.Count;
                     // 有新版本时只关心"新版本 → 当前版本"这一段；已是最新时一直取到底
                     if (isCurrent && !includeHistory)
+                    {
                         return;
+                    }
                 }
 
                 if (jsonArray.Count < pageNum)
+                {
                     return;
+                }
             }
         }
 
@@ -178,9 +185,12 @@ namespace ImageManager.ViewModels
         /// </summary>
         private static bool IsSameVersion(string versionText)
         {
-            if (!Version.TryParse(versionText, out var version))
+            if (!Version.TryParse(versionText, out Version? version))
+            {
                 return false;
-            var current = App.AppVersion;
+            }
+
+            Version current = App.AppVersion;
             return version.Major == current.Major
                 && version.Minor == current.Minor
                 && version.Build == current.Build;
@@ -190,20 +200,25 @@ namespace ImageManager.ViewModels
         {
 
             if (!Directory.Exists("Update"))
+            {
                 Directory.CreateDirectory("Update");
-            var fileName = Path.Combine("Update", Path.GetFileName(_downloadUrl));
+            }
+
+            string fileName = Path.Combine("Update", Path.GetFileName(_downloadUrl));
             if (File.Exists(fileName))
+            {
                 File.Delete(fileName);
+            }
 
             // 判断是否能连接google
             bool canConnectGoogle;
             try
             {
-                using var googleClient = new HttpClient
+                using HttpClient googleClient = new()
                 {
                     Timeout = TimeSpan.FromSeconds(1)
                 };
-                using var googleResult = await googleClient.GetAsync("http://www.google.com");
+                using HttpResponseMessage googleResult = await googleClient.GetAsync("http://www.google.com");
                 canConnectGoogle = googleResult.StatusCode == HttpStatusCode.OK;
             }
             catch (Exception)
@@ -215,14 +230,14 @@ namespace ImageManager.ViewModels
             string url = canConnectGoogle ?
                 _downloadUrl :
                 "http://im_installer.ngmks.com/" + Path.GetFileName(_downloadUrl);
-            var downloadOpt = new DownloadConfiguration()
+            DownloadConfiguration downloadOpt = new()
             {
                 RequestConfiguration = new RequestConfiguration()
                 {
                     Proxy = WebRequest.GetSystemWebProxy(),
                 },
             };
-            using var downloader = new DownloadService(downloadOpt);
+            using DownloadService downloader = new(downloadOpt);
             downloader.DownloadProgressChanged += (sender, e) =>
             {
                 DownloadProgress = e.ProgressPercentage;
@@ -237,7 +252,7 @@ namespace ImageManager.ViewModels
                     SetError("下载更新失败", "请检查网络后重新打开本窗口", e.Error.Message);
                     return;
                 }
-                var p = new Process()
+                Process p = new()
                 {
                     StartInfo = new()
                     {
@@ -261,7 +276,10 @@ namespace ImageManager.ViewModels
             {
                 // 检查失败时不要被覆盖成"已是最新"
                 if (State == StateEnum.Error)
+                {
                     return;
+                }
+
                 State = StateEnum.IsLatest;
                 StateText = "已是最新版本";
                 // 已是最新也把历史拉下来，拉取失败不影响"已是最新"这个结论
@@ -306,21 +324,27 @@ namespace ImageManager.ViewModels
         /// <summary>
         /// 把 Markdown 正文拆成要点，忽略标题与空行。
         /// </summary>
-        private static List<string> ParseNoteItems(string body) =>
-            body.Split('\n')
+        private static List<string> ParseNoteItems(string body)
+        {
+            return body.Split('\n')
                 .Select(line => line.Trim().TrimStart('-', '*', '•').Trim())
                 .Where(line => line.Length > 0 && !line.StartsWith('#'))
                 .ToList();
+        }
 
-        private static string FormatSize(long bytes) =>
-            bytes >= 1024 * 1024
+        private static string FormatSize(long bytes)
+        {
+            return bytes >= 1024 * 1024
                 ? $"{bytes / 1024d / 1024d:0.0} MB"
                 : $"{bytes / 1024d:0} KB";
+        }
 
-        private static string FormatRemaining(double seconds) =>
-            seconds < 60
+        private static string FormatRemaining(double seconds)
+        {
+            return seconds < 60
                 ? $"剩余约 {seconds:0} 秒"
                 : $"剩余约 {(int)(seconds / 60)} 分 {seconds % 60:0} 秒";
+        }
 
         /// <summary>
         /// 一条版本更新记录。
@@ -337,7 +361,7 @@ namespace ImageManager.ViewModels
             /// 是否是当前安装的版本。
             /// </summary>
             public bool IsCurrent { get; set; }
-            public List<string> Items { get; set; } = new();
+            public List<string> Items { get; set; } = [];
         }
     }
 }

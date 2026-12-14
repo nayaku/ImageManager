@@ -27,8 +27,8 @@ namespace ImageManager.Tools
                 errorMessage = "新旧存储路径相同，不需要迁移。";
                 return false;
             }
-            var oldRoots = oldRoot.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
-            var newRoots = newRoot.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
+            string[] oldRoots = oldRoot.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
+            string[] newRoots = newRoot.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
 
             if (newRoots.StartsWith(oldRoots, StringComparison.OrdinalIgnoreCase))
             {
@@ -64,8 +64,8 @@ namespace ImageManager.Tools
 
             // 扫描文件列表
             progress.Report(new(0, "准备扫描需要复制的文件"));
-            var files = new List<MigrationFile>();
-            foreach (var file in Directory.EnumerateFiles(oldRoot, "*", SearchOption.AllDirectories))
+            List<MigrationFile> files = [];
+            foreach (string file in Directory.EnumerateFiles(oldRoot, "*", SearchOption.AllDirectories))
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
@@ -87,15 +87,15 @@ namespace ImageManager.Tools
             // 确保磁盘空间足够
             if (!HasEnoughSpace(files, newRoot, out long totalRequiredBytes, out long availableSpace))
             {
-                var availableSpaceStr = ReadableSizeTool.ToReadableSize(availableSpace);
-                var totalRequiredBytesStr = ReadableSizeTool.ToReadableSize(totalRequiredBytes);
+                string availableSpaceStr = ReadableSizeTool.ToReadableSize(availableSpace);
+                string totalRequiredBytesStr = ReadableSizeTool.ToReadableSize(totalRequiredBytes);
                 errorMessage = $"目标磁盘可用空间不足。" +
                     $"可用空间: {availableSpaceStr}, 所需空间: {totalRequiredBytesStr}。";
                 return false;
             }
 
-            var done = 0;
-            foreach (var file in files)
+            int done = 0;
+            foreach (MigrationFile file in files)
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
@@ -103,13 +103,13 @@ namespace ImageManager.Tools
                     return false;
                 }
 
-                var relativePath = Path.GetRelativePath(oldRoot, file.FilePath);
-                var destination = Path.Join(newRoot, relativePath);
+                string relativePath = Path.GetRelativePath(oldRoot, file.FilePath);
+                string destination = Path.Join(newRoot, relativePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 File.Copy(file.FilePath, destination, overwrite: true);
 
                 done++;
-                var percent = done * 100d / files.Count;
+                double percent = done * 100d / files.Count;
                 progress.Report(new(percent, $"正在复制（{done}/{files.Count}）"));
             }
 
@@ -213,16 +213,19 @@ namespace ImageManager.Tools
             totalRequiredBytes = bufferBytes;
 
             // 3. 累加每个文件在目标磁盘上的实际占用空间
-            foreach (var file in sourceFiles)
+            foreach (MigrationFile file in sourceFiles)
             {
                 FileInfo fi = new(file.FilePath);
-                if (!fi.Exists) continue;
+                if (!fi.Exists)
+                {
+                    continue;
+                }
 
                 long fileSize = fi.Length;
                 if (fileSize > 0)
                 {
                     // 向上取整到最近的簇大小倍数
-                    long sizeOnDisk = ((fileSize + clusterSize - 1) / clusterSize) * clusterSize;
+                    long sizeOnDisk = (fileSize + clusterSize - 1) / clusterSize * clusterSize;
                     totalRequiredBytes += sizeOnDisk;
                 }
             }

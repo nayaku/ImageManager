@@ -5,21 +5,13 @@ namespace ImageManager.Tools.Converter
 {
     public class StyleConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        public object? Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture)
         {
 
-            if (value == null)
-                return null;
-
-            if (value is string str)
-            {
-                return Application.Current.FindResource(str);
-            }
-
-            return null;
+            return value is string str ? Application.Current.FindResource(str) : null;
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture)
         {
             throw new NotImplementedException();
         }

@@ -1,7 +1,7 @@
-using HandyControl.Themes;
-using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Media;
+using HandyControl.Themes;
+using Microsoft.Win32;
 
 namespace ImageManager.Themes
 {
@@ -40,11 +40,14 @@ namespace ImageManager.Themes
         /// </summary>
         public static Color GetAccentColor(int index)
         {
-            if (index < 0 || index >= AccentCount)
+            if (index is < 0 or >= AccentCount)
+            {
                 index = 0;
-            if (Application.Current?.TryFindResource($"AppAccent{index}") is SolidColorBrush brush)
-                return brush.Color;
-            return Color.FromRgb(0x3B, 0x7B, 0xF6);
+            }
+
+            return Application.Current?.TryFindResource($"AppAccent{index}") is SolidColorBrush brush
+                ? brush.Color
+                : Color.FromRgb(0x3B, 0x7B, 0xF6);
         }
 
         /// <summary>
@@ -75,7 +78,10 @@ namespace ImageManager.Themes
 
             // 跟随系统时强调色由系统决定，不再下发自定义色
             if (mode != ThemeMode.System)
+            {
                 ApplyAccent(accentIndex);
+            }
+
             AppPalette.Apply(target);
             HookSystemTheme();
         }
@@ -85,7 +91,7 @@ namespace ImageManager.Themes
         /// </summary>
         public static void ApplyAccent(int accentIndex)
         {
-            var brush = new SolidColorBrush(GetAccentColor(accentIndex));
+            SolidColorBrush brush = new(GetAccentColor(accentIndex));
             brush.Freeze();
             ThemeManager.Current.AccentColor = brush;
         }
@@ -96,12 +102,17 @@ namespace ImageManager.Themes
         private static void HookSystemTheme()
         {
             if (_systemEventHooked)
+            {
                 return;
+            }
+
             _systemEventHooked = true;
             SystemEvents.UserPreferenceChanged += (_, _) =>
             {
                 if (_mode == ThemeMode.System)
+                {
                     AppPalette.Apply(EffectiveTheme);
+                }
             };
         }
     }

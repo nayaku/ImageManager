@@ -1,12 +1,12 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Windows;
 using ComTypes = System.Runtime.InteropServices.ComTypes;
 
-static class VirtualFileHelper
+internal static class VirtualFileHelper
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct FILEDESCRIPTOR
+    private struct FILEDESCRIPTOR
     {
         public uint dwFlags;
         public Guid clsid;
@@ -26,7 +26,9 @@ static class VirtualFileHelper
     {
         // 尝试把 WPF IDataObject 转为 COM IDataObject（多数情况下可行）
         if (data is not ComTypes.IDataObject comData)
+        {
             return [];
+        }
 
         try
         {
@@ -40,8 +42,7 @@ static class VirtualFileHelper
                 tymed = TYMED.TYMED_HGLOBAL
             };
 
-            STGMEDIUM medium;
-            comData.GetData(ref fmt, out medium);
+            comData.GetData(ref fmt, out STGMEDIUM medium);
             string[] names;
             try
             {
@@ -54,8 +55,8 @@ static class VirtualFileHelper
                     long basePtr = ptr.ToInt64() + 4;
                     for (int i = 0; i < cItems; i++)
                     {
-                        IntPtr fdPtr = new(basePtr + i * Marshal.SizeOf(typeof(FILEDESCRIPTOR)));
-                        var fd = Marshal.PtrToStructure<FILEDESCRIPTOR>(fdPtr);
+                        IntPtr fdPtr = new(basePtr + (i * Marshal.SizeOf(typeof(FILEDESCRIPTOR))));
+                        FILEDESCRIPTOR fd = Marshal.PtrToStructure<FILEDESCRIPTOR>(fdPtr);
                         names[i] = fd.cFileName;
                     }
                 }
@@ -69,11 +70,14 @@ static class VirtualFileHelper
                 ReleaseStgMedium(ref medium);
             }
 
-            if (names.Length == 0) return [];
+            if (names.Length == 0)
+            {
+                return [];
+            }
 
             // 2) 针对每个索引读 FileContents
-            var results = new string[names.Length];
-            for (var index = 0; index < names.Length; index++)
+            string[] results = new string[names.Length];
+            for (int index = 0; index < names.Length; index++)
             {
                 FORMATETC fmtContents = new()
                 {
@@ -90,7 +94,7 @@ static class VirtualFileHelper
                 {
                     if (medium.tymed == TYMED.TYMED_ISTREAM)
                     {
-                        var comStream = (IStream)Marshal.GetObjectForIUnknown(medium.unionmember);
+                        IStream comStream = (IStream)Marshal.GetObjectForIUnknown(medium.unionmember);
                         try
                         {
                             contentStream = ComStreamToManagedStream(comStream);
@@ -121,7 +125,7 @@ static class VirtualFileHelper
                     if (contentStream != null)
                     {
                         string outPath = Path.Combine(Path.GetTempPath(), Path.GetFileName(names[index]));
-                        using var fs = File.Create(outPath);
+                        using FileStream fs = File.Create(outPath);
                         contentStream.CopyTo(fs);
                         results[index] = outPath;
                     }
@@ -153,11 +157,11 @@ static class VirtualFileHelper
     }
 
     [DllImport("kernel32.dll")]
-    static extern IntPtr GlobalLock(IntPtr hMem);
+    private static extern IntPtr GlobalLock(IntPtr hMem);
     [DllImport("kernel32.dll")]
-    static extern bool GlobalUnlock(IntPtr hMem);
+    private static extern bool GlobalUnlock(IntPtr hMem);
     [DllImport("kernel32.dll")]
-    static extern int GlobalSize(IntPtr hMem);
+    private static extern int GlobalSize(IntPtr hMem);
     [DllImport("ole32.dll")]
-    static extern void ReleaseStgMedium(ref STGMEDIUM pmedium);
+    private static extern void ReleaseStgMedium(ref STGMEDIUM pmedium);
 }

@@ -6,7 +6,7 @@ namespace ImageManager.Tools
     {
         public class ScreenDisplayInfo
         {
-            private IntPtr _handle;
+            private readonly IntPtr _handle;
             public string DeviceName { get; private set; } = string.Empty;
             public int Width { get; private set; }
             public int Height { get; private set; }
@@ -20,7 +20,7 @@ namespace ImageManager.Tools
 
             private void Init()
             {
-                var monitorInfo = new MONITORINFOEX();
+                MONITORINFOEX monitorInfo = new();
                 monitorInfo.cbSize = Marshal.SizeOf(monitorInfo);
 
                 // 获取显示器信息
@@ -110,7 +110,7 @@ namespace ImageManager.Tools
         private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX lpmi);
 
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
-        private static extern IntPtr CreateDC(string lpszDriver, string lpszDevice, string lpszOutput, IntPtr lpInitData);
+        private static extern IntPtr CreateDC(string? lpszDriver, string lpszDevice, string? lpszOutput, IntPtr lpInitData);
 
         [DllImport("gdi32.dll")]
         private static extern bool DeleteDC(IntPtr hdc);
@@ -136,14 +136,14 @@ namespace ImageManager.Tools
 
         public static ScreenDisplayInfo[]? EnumerateDisplays()
         {
-            var results = new List<ScreenDisplayInfo>();
-            var callback = new MonitorEnumProcDelegate((IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData) =>
+            List<ScreenDisplayInfo> results = [];
+            MonitorEnumProcDelegate callback = new((IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData) =>
             {
-                var screenInfo = new ScreenDisplayInfo(hMonitor);
+                ScreenDisplayInfo screenInfo = new(hMonitor);
                 results.Add(screenInfo);
                 return true; // 继续枚举
             });
-            var ok = EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
+            bool ok = EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
             return ok ? [.. results] : null;
         }
     }

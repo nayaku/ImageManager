@@ -17,11 +17,11 @@ namespace ImageManager.Tools.Helper
         /// </summary>
         public static void SetImage(Bitmap bitmap)
         {
-            var dataObject = new DataObject();
+            DataObject dataObject = new();
 
             // PNG：带 alpha 通道。流不可释放：若 SetDataObject 中途失败，
             // 剪贴板仍持有本 DataObject，之后别的程序取数据时还会读这个流
-            var pngStream = new MemoryStream();
+            MemoryStream pngStream = new();
             bitmap.Save(pngStream, ImageFormat.Png);
             pngStream.Position = 0;
             dataObject.SetData("PNG", pngStream, false);
@@ -49,13 +49,16 @@ namespace ImageManager.Tools.Helper
         /// </summary>
         public static string GetClipboardOpener()
         {
-            var hwnd = GetOpenClipboardWindow();
+            nint hwnd = GetOpenClipboardWindow();
             if (hwnd == IntPtr.Zero)
+            {
                 return "无（已释放，或占用者未关联窗口）";
-            GetWindowThreadProcessId(hwnd, out var pid);
+            }
+
+            GetWindowThreadProcessId(hwnd, out uint pid);
             try
             {
-                using var process = Process.GetProcessById((int)pid);
+                using Process process = Process.GetProcessById((int)pid);
                 return $"{process.ProcessName} (PID {pid})";
             }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException)
@@ -69,8 +72,8 @@ namespace ImageManager.Tools.Helper
         /// </summary>
         private static Bitmap FlattenOnWhite(Bitmap source)
         {
-            var flatten = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppRgb);
-            using var g = Graphics.FromImage(flatten);
+            Bitmap flatten = new(source.Width, source.Height, PixelFormat.Format32bppRgb);
+            using Graphics g = Graphics.FromImage(flatten);
             g.Clear(Color.White);
             g.DrawImage(source, new Rectangle(0, 0, source.Width, source.Height));
 
@@ -84,10 +87,10 @@ namespace ImageManager.Tools.Helper
         /// </summary>
         private static BitmapSource ToBitmapSource(Bitmap bitmap)
         {
-            using var stream = new MemoryStream();
+            using MemoryStream stream = new();
             bitmap.Save(stream, ImageFormat.Bmp);
             stream.Position = 0;
-            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            BitmapFrame frame = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             frame.Freeze();
 
             return frame;

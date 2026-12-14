@@ -1,4 +1,4 @@
-﻿namespace ImageManager.Tools
+namespace ImageManager.Tools
 {
     public static class AppPaths
     {
@@ -30,17 +30,15 @@
         /// </summary>
         public static string ResolvePath(string path)
         {
-            var targetPath = Path.GetFullPath(path)
+            string targetPath = Path.GetFullPath(path)
                 .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var rootPath = RootDir
+            string rootPath = RootDir
                 .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-            var targetRoots = targetPath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
-            var rootRoots = rootPath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
+            string[] targetRoots = targetPath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
+            string[] rootRoots = rootPath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
 
-            if (targetRoots.StartsWith(rootRoots, StringComparison.OrdinalIgnoreCase))
-                return Path.GetRelativePath(rootPath, targetPath);
-            return path;
+            return targetRoots.StartsWith(rootRoots, StringComparison.OrdinalIgnoreCase) ? Path.GetRelativePath(rootPath, targetPath) : path;
         }
     }
 }

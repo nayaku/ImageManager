@@ -1,11 +1,11 @@
-﻿using HandyControl.Controls;
-using HandyControl.Tools;
-using ImageManager.Tools.Helper;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using HandyControl.Controls;
+using HandyControl.Tools;
+using ImageManager.Tools.Helper;
 
 namespace ImageManager.Views
 {
@@ -14,14 +14,14 @@ namespace ImageManager.Views
     /// </summary>
     public partial class MainPageView : UserControl
     {
-        private DispatcherTimer _updateMouseStateTimer;
-        private Border _currentBoxSelectedBorder = null;//拖动展示的提示框
+        private readonly DispatcherTimer _updateMouseStateTimer;
+        private Border? _currentBoxSelectedBorder = null;//拖动展示的提示框
         private bool _isCtrlDown;
         private bool _isMouseDown;
         private bool _isLeftMouse;
         private Point _startPosition;
         private Point _mousePosition;
-        private HashSet<ListBoxItem> _preSelectedItems = new();
+        private readonly HashSet<ListBoxItem> _preSelectedItems = [];
 
         public MainPageView()
         {
@@ -73,11 +73,13 @@ namespace ImageManager.Views
                 _isCtrlDown = true;
                 // 保存之前选中的项
                 // 获取子控件
-                var listBoxItems = ControlsSearchHelper.GetChildObjects<ListBoxItem>(MainCanva);
-                foreach (var listBoxItem in listBoxItems)
+                List<ListBoxItem> listBoxItems = ControlsSearchHelper.GetChildObjects<ListBoxItem>(MainCanva);
+                foreach (ListBoxItem listBoxItem in listBoxItems)
                 {
                     if (listBoxItem.IsSelected)
+                    {
                         _preSelectedItems.Add(listBoxItem);
+                    }
                 }
             }
 
@@ -96,37 +98,41 @@ namespace ImageManager.Views
             //绘制跟随鼠标移动的方框
             DrawMultiselectBorder(_mousePosition, _startPosition);
 
-            var tempRect = new Rect(_startPosition, _mousePosition);
+            Rect tempRect = new(_startPosition, _mousePosition);
             //获取子控件
-            var listBoxItems = ControlsSearchHelper.GetChildObjects<ListBoxItem>(MainCanva);
-            foreach (var listBoxItem in listBoxItems)
+            List<ListBoxItem> listBoxItems = ControlsSearchHelper.GetChildObjects<ListBoxItem>(MainCanva);
+            foreach (ListBoxItem listBoxItem in listBoxItems)
             {
                 //获取子控件的位置
-                var card = ControlsSearchHelper.GetChildObject<Card>(listBoxItem);
+                Card? card = ControlsSearchHelper.GetChildObject<Card>(listBoxItem);
                 if (card == null)
+                {
                     continue;
+                }
+
                 Rect tempRect2 = new(card.TranslatePoint(new Point(0, 0), MainCanva), new Size(card.ActualWidth, card.ActualHeight));
                 //判断是否在选框内
                 if (tempRect.Contains(tempRect2))
                 {
                     if (_isCtrlDown)
                     {
-                        if (_preSelectedItems.Contains(listBoxItem))
-                            listBoxItem.IsSelected = false;
-                        else
-                            listBoxItem.IsSelected = true;
+                        listBoxItem.IsSelected = !_preSelectedItems.Contains(listBoxItem);
                     }
                     else
                     {
                         if (!listBoxItem.IsSelected)
+                        {
                             listBoxItem.IsSelected = true;
+                        }
                     }
 
                 }
                 else if (!_isCtrlDown)
                 {
                     if (listBoxItem.IsSelected)
+                    {
                         listBoxItem.IsSelected = false;
+                    }
                 }
 
             }
@@ -165,13 +171,22 @@ namespace ImageManager.Views
             _currentBoxSelectedBorder.Width = Math.Abs(endPoint.X - startPoint.X);
             _currentBoxSelectedBorder.Height = Math.Abs(endPoint.Y - startPoint.Y);
             if (endPoint.X - startPoint.X >= 0)
+            {
                 Canvas.SetLeft(_currentBoxSelectedBorder, startPoint.X);
+            }
             else
+            {
                 Canvas.SetLeft(_currentBoxSelectedBorder, endPoint.X);
+            }
+
             if (endPoint.Y - startPoint.Y >= 0)
+            {
                 Canvas.SetTop(_currentBoxSelectedBorder, startPoint.Y);
+            }
             else
+            {
                 Canvas.SetTop(_currentBoxSelectedBorder, endPoint.Y);
+            }
         }
 
         /// <summary>
@@ -188,12 +203,12 @@ namespace ImageManager.Views
                 e.Handled = true;
 
                 // 激发一个鼠标滚轮事件，冒泡给外层ListBox接收到
-                var eventArg = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+                MouseWheelEventArgs eventArg = new(e.MouseDevice, e.Timestamp, e.Delta)
                 {
                     RoutedEvent = MouseWheelEvent,
                     Source = sender
                 };
-                var parent = ((Control)sender).Parent as UIElement;
+                UIElement? parent = ((Control)sender).Parent as UIElement;
                 parent.RaiseEvent(eventArg);
             }
         }

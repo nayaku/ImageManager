@@ -25,48 +25,61 @@ namespace ImageManager.Controls
                 typeof(CornerClip),
                 new PropertyMetadata(0d, OnRadiusChanged));
 
-        public static void SetRadius(DependencyObject element, double value) =>
+        public static void SetRadius(DependencyObject element, double value)
+        {
             element.SetValue(RadiusProperty, value);
+        }
 
-        public static double GetRadius(DependencyObject element) =>
-            (double)element.GetValue(RadiusProperty);
+        public static double GetRadius(DependencyObject element)
+        {
+            return (double)element.GetValue(RadiusProperty);
+        }
 
-        public static void SetTopRadius(DependencyObject element, double value) =>
+        public static void SetTopRadius(DependencyObject element, double value)
+        {
             element.SetValue(TopRadiusProperty, value);
+        }
 
-        public static double GetTopRadius(DependencyObject element) =>
-            (double)element.GetValue(TopRadiusProperty);
+        public static double GetTopRadius(DependencyObject element)
+        {
+            return (double)element.GetValue(TopRadiusProperty);
+        }
 
         private static void OnRadiusChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is not FrameworkElement element)
+            {
                 return;
+            }
+
             element.SizeChanged -= OnSizeChanged;
             element.SizeChanged += OnSizeChanged;
             ApplyClip(element);
         }
 
-        private static void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
+        private static void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        {
             ApplyClip((FrameworkElement)sender);
+        }
 
         private static void ApplyClip(FrameworkElement element)
         {
-            var width = element.ActualWidth;
-            var height = element.ActualHeight;
+            double width = element.ActualWidth;
+            double height = element.ActualHeight;
             if (width <= 0 || height <= 0)
             {
                 element.Clip = null;
                 return;
             }
 
-            var topRadius = GetTopRadius(element);
+            double topRadius = GetTopRadius(element);
             if (topRadius > 0)
             {
                 element.Clip = CreateTopRoundedGeometry(width, height, topRadius);
                 return;
             }
 
-            var radius = GetRadius(element);
+            double radius = GetRadius(element);
             element.Clip = radius <= 0
                 ? null
                 : new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
@@ -78,7 +91,7 @@ namespace ImageManager.Controls
         private static Geometry CreateTopRoundedGeometry(double width, double height, double radius)
         {
             radius = Math.Min(radius, Math.Min(width, height) / 2);
-            var figure = new PathFigure
+            PathFigure figure = new()
             {
                 StartPoint = new Point(0, radius),
                 IsClosed = true,
@@ -92,7 +105,7 @@ namespace ImageManager.Controls
             figure.Segments.Add(new LineSegment(new Point(width, height), true));
             figure.Segments.Add(new LineSegment(new Point(0, height), true));
 
-            var geometry = new PathGeometry();
+            PathGeometry geometry = new();
             geometry.Figures.Add(figure);
             geometry.Freeze();
             return geometry;

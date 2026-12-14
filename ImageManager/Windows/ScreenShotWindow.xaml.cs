@@ -1,6 +1,3 @@
-using HandyControl.Controls;
-using ImageManager.Logging;
-using ImageManager.Tools;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -8,6 +5,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using HandyControl.Controls;
+using ImageManager.Logging;
+using ImageManager.Tools;
+using ImageManager.ViewModels;
 using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace ImageManager.Windows
@@ -32,8 +33,11 @@ namespace ImageManager.Windows
         public static bool ShowScreenShotWindow(IWindowManager windowManager)
         {
             if (Instance != null)
+            {
                 return false;
-            var screenShotWindow = new ScreenShotWindow(windowManager);
+            }
+
+            ScreenShotWindow screenShotWindow = new(windowManager);
             // 截屏失败就不显示窗口：全屏遮罩显示出来后再出错，整个桌面会被罩死
             if (!screenShotWindow.ScreenShoot())
             {
@@ -88,39 +92,42 @@ namespace ImageManager.Windows
         private void CaptureScreens()
         {
             // 获取所有显示器的工作区域
-            var screens = DisplayAPI.EnumerateDisplays() ?? throw new Exception("获取显示器信息失败！");
+            DisplayAPI.ScreenDisplayInfo[] screens = DisplayAPI.EnumerateDisplays() ?? throw new Exception("获取显示器信息失败！");
             if (screens.Length == 0)
+            {
                 throw new Exception("未检测到任何显示器！");
+            }
+
             minX = int.MaxValue;
             minY = int.MaxValue;
             totalWidth = 0;
             totalHeight = 0;
             // 获取最小值
-            foreach (var screen in screens)
+            foreach (DisplayAPI.ScreenDisplayInfo screen in screens)
             {
                 minX = Math.Min(minX, screen.Left);
                 minY = Math.Min(minY, screen.Top);
             }
             // 计算总宽度和高度
-            foreach (var screen in screens)
+            foreach (DisplayAPI.ScreenDisplayInfo screen in screens)
             {
-                var width = screen.Width + screen.Left - minX;
-                var height = screen.Height + screen.Top - minY;
+                int width = screen.Width + screen.Left - minX;
+                int height = screen.Height + screen.Top - minY;
                 totalWidth = Math.Max(totalWidth, width);
                 totalHeight = Math.Max(totalHeight, height);
             }
             // 创建一个Bitmap来存储截屏
             gfxScreenShoot = new Bitmap(totalWidth, totalHeight);
-            using var gfx = Graphics.FromImage(gfxScreenShoot);
+            using Graphics gfx = Graphics.FromImage(gfxScreenShoot);
             // 设置高质量的绘图选项 
             gfx.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
             gfx.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
             gfx.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
 
             // 遍历每个显示器，截取其工作区域
-            foreach (var screen in screens)
+            foreach (DisplayAPI.ScreenDisplayInfo screen in screens)
             {
-                var size = new System.Drawing.Size(screen.Width, screen.Height);
+                System.Drawing.Size size = new(screen.Width, screen.Height);
                 gfx.CopyFromScreen(screen.Left, screen.Top, screen.Left - minX, screen.Top - minY, size);
             }
         }
@@ -157,7 +164,7 @@ namespace ImageManager.Windows
         {
             Debug.Assert(gfxScreenShoot != null);
             // 获取当前DPI并调整Bitmap的DPI以正确显示
-            var dpi = VisualTreeHelper.GetDpi(this);
+            DpiScale dpi = VisualTreeHelper.GetDpi(this);
             gfxScreenShoot.SetResolution((float)(96 * dpi.DpiScaleX), (float)(96 * dpi.DpiScaleY));
             CaptureCanvas.Children.Add(new System.Windows.Controls.Image()
             {
@@ -182,7 +189,9 @@ namespace ImageManager.Windows
             gfxScreenShoot?.Dispose();
             gfxScreenShoot = null;
             if (ReferenceEquals(Instance, this))
+            {
                 Instance = null;
+            }
         }
 
         private void Window_KeyDown(object sender, KeyEventArgs e)
@@ -197,7 +206,10 @@ namespace ImageManager.Windows
         private void Window_MouseDown(object sender, MouseButtonEventArgs e)
         {
             if (e.LeftButton != MouseButtonState.Pressed)
+            {
                 return;
+            }
+
             CleanCrop();
             mouseDownX = e.GetPosition(this).X;
             mouseDownY = e.GetPosition(this).Y;
@@ -214,8 +226,8 @@ namespace ImageManager.Windows
         {
             if (cropRectangle != null)
             {
-                var width = Math.Abs(e.GetPosition(CaptureCanvas).X - mouseDownX);
-                var height = Math.Abs(e.GetPosition(CaptureCanvas).Y - mouseDownY);
+                double width = Math.Abs(e.GetPosition(CaptureCanvas).X - mouseDownX);
+                double height = Math.Abs(e.GetPosition(CaptureCanvas).Y - mouseDownY);
                 cropRectangle.Width = width;
                 cropRectangle.Height = height;
                 Canvas.SetLeft(cropRectangle, Math.Min(mouseDownX, e.GetPosition(CaptureCanvas).X));
@@ -230,13 +242,13 @@ namespace ImageManager.Windows
 
             // 获取当前窗口缩放因子
             DpiScale dpiScale = VisualTreeHelper.GetDpi(this);
-            var scaleX = dpiScale.DpiScaleX;
-            var scaleY = dpiScale.DpiScaleY;
+            double scaleX = dpiScale.DpiScaleX;
+            double scaleY = dpiScale.DpiScaleY;
 
-            var left = (int)(Canvas.GetLeft(cropRectangle) * scaleX);
-            var top = (int)(Canvas.GetTop(cropRectangle) * scaleY);
-            var width = (int)(cropRectangle.Width * scaleX);
-            var height = (int)(cropRectangle.Height * scaleY);
+            int left = (int)(Canvas.GetLeft(cropRectangle) * scaleX);
+            int top = (int)(Canvas.GetTop(cropRectangle) * scaleY);
+            int width = (int)(cropRectangle.Width * scaleX);
+            int height = (int)(cropRectangle.Height * scaleY);
             if (width < 1 || height < 1)
             {
                 Growl.ErrorGlobal("截图区域长宽不得小于1像素，请重新截图！");
@@ -244,7 +256,7 @@ namespace ImageManager.Windows
             }
             Debug.WriteLine($"Cropping Bitmap at ({left}, {top}), Size: ({width}, {height})");
 
-            var screenShootBitmap = gfxScreenShoot.Clone(new System.Drawing.Rectangle(left, top, width, height), gfxScreenShoot.PixelFormat);
+            Bitmap screenShootBitmap = gfxScreenShoot.Clone(new System.Drawing.Rectangle(left, top, width, height), gfxScreenShoot.PixelFormat);
 
             // 复制截图到剪贴板
             try
@@ -267,10 +279,10 @@ namespace ImageManager.Windows
             //};
             //stickerWindow.Show();
             // 设置窗口位置为截图时的位置，加上一定偏移量，避免找不到窗口
-            var point = new System.Windows.Point(
-                (Canvas.GetLeft(cropRectangle) + Left),
-                (Canvas.GetTop(cropRectangle) + Top));
-            var stickerViewModel = new ViewModels.StickerViewModel(screenShootBitmap, point);
+            System.Windows.Point point = new(
+                Canvas.GetLeft(cropRectangle) + Left,
+                Canvas.GetTop(cropRectangle) + Top);
+            StickerViewModel stickerViewModel = new(screenShootBitmap, point);
             _windowManager.ShowWindow(stickerViewModel);
         }
 

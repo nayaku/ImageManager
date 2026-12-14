@@ -1,4 +1,4 @@
-﻿using ImageManager.Tools;
+using ImageManager.Tools;
 
 namespace ImageManager.Logging
 {
@@ -11,17 +11,45 @@ namespace ImageManager.Logging
         }
         private static readonly object FileLock = new();
 
-        public void Debug(string message) => Log(LogLevel.Debug, message);
+        public void Debug(string message)
+        {
+            Log(LogLevel.Debug, message);
+        }
 
-        public void Info(string message) => Log(LogLevel.Info, message);
-        public void Warn(string message) => Log(LogLevel.Warn, message);
-        public void Error(Exception exception) => Log(LogLevel.Error, exception: exception);
-        public void Error(string message) => Log(LogLevel.Error, message: message);
-        public void Fatal(Exception exception) => Log(LogLevel.Fatal, exception: exception, report: true);
-        public void Fatal(string message) => Log(LogLevel.Fatal, message: message, report: true);
+        public void Info(string message)
+        {
+            Log(LogLevel.Info, message);
+        }
 
-        public static string GetLogPath(DateTime datetime) =>
-            Path.Combine(AppPaths.LogDir, $"{Environment.ProcessId}_{datetime:yyyy-MM-dd}.log");
+        public void Warn(string message)
+        {
+            Log(LogLevel.Warn, message);
+        }
+
+        public void Error(Exception exception)
+        {
+            Log(LogLevel.Error, exception: exception);
+        }
+
+        public void Error(string message)
+        {
+            Log(LogLevel.Error, message: message);
+        }
+
+        public void Fatal(Exception exception)
+        {
+            Log(LogLevel.Fatal, exception: exception, report: true);
+        }
+
+        public void Fatal(string message)
+        {
+            Log(LogLevel.Fatal, message: message, report: true);
+        }
+
+        public static string GetLogPath(DateTime datetime)
+        {
+            return Path.Combine(AppPaths.LogDir, $"{Environment.ProcessId}_{datetime:yyyy-MM-dd}.log");
+        }
 
         /// <summary>
         /// 写入日志
@@ -35,13 +63,16 @@ namespace ImageManager.Logging
             bool report = false, bool waitReport = false)
         {
             if (exception != null)
+            {
                 message = exception.Message;
-            var now = DateTime.Now;
-            var datetime = now.ToString("yyyy-MM-ddTHH:mm:sszzz",
+            }
+
+            DateTime now = DateTime.Now;
+            string datetime = now.ToString("yyyy-MM-ddTHH:mm:sszzz",
                 System.Globalization.CultureInfo.InvariantCulture);
 
             // 控制台输出
-            var logMessage = $"{level}\t[{_name}]:\t{message}({datetime})";
+            string logMessage = $"{level}\t[{_name}]:\t{message}({datetime})";
             System.Diagnostics.Debug.WriteLine(logMessage);
 
             // 写入日志

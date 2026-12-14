@@ -1,4 +1,4 @@
-﻿using HandyControl.Controls;
+using HandyControl.Controls;
 using ImageManager.Data;
 using ImageManager.Data.Model;
 using ImageManager.Logging;
@@ -20,10 +20,10 @@ namespace ImageManager.ViewModels
 
         private bool _canClose = false;
         private bool _isWorking = false;
-        private string _message;
-        private EventHandler<int> _successEvent;
-        private ImageContext _context;
-        private Logger _logger = LoggerFactory.GetLogger(nameof(AddImageViewModel));
+        private readonly string _message;
+        private readonly EventHandler<int> _successEvent;
+        private readonly ImageContext _context;
+        private readonly Logger _logger = LoggerFactory.GetLogger(nameof(AddImageViewModel));
 
 
         public AddImageViewModel(List<Picture> pictures, string message, EventHandler<int> successEvent, ImageContext context)
@@ -69,24 +69,24 @@ namespace ImageManager.ViewModels
         public async Task AcceptAsync()
         {
             _isWorking = true;
-            var dialog = Dialog.Show(new WaitingDialog());
+            Dialog dialog = Dialog.Show(new WaitingDialog());
             try
             {
-                var toAddPictures = Pictures.Where(p => p.AcceptToAdd).ToList();
+                List<Picture> toAddPictures = Pictures.Where(p => p.AcceptToAdd).ToList();
                 await Task.Run(() =>
                 {
                     toAddPictures.ForEach(p =>
                     {
                         // 由于文件被占用删不掉，所以只能复制到新的位置，之后再删除原文件
-                        var tempDir = p.ImageFolderPath;
+                        string tempDir = p.ImageFolderPath;
                         p.SetDefaultImageFolderPath();
-                        var file = Path.Combine(tempDir, p.Path);
-                        var newFile = Path.Combine(p.ImageFolderPath, p.Path);
+                        string file = Path.Combine(tempDir, p.Path);
+                        string newFile = Path.Combine(p.ImageFolderPath, p.Path);
                         File.Copy(file, newFile);
                         if (p.ThumbnailPath != null)
                         {
-                            var thumbnailFile = Path.Combine(tempDir, p.ThumbnailPath);
-                            var newThumbnailFile = Path.Combine(p.ImageFolderPath, p.ThumbnailPath);
+                            string thumbnailFile = Path.Combine(tempDir, p.ThumbnailPath);
+                            string newThumbnailFile = Path.Combine(p.ImageFolderPath, p.ThumbnailPath);
                             File.Copy(thumbnailFile, newThumbnailFile);
                         }
                     });

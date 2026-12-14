@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Media;
 
 namespace ImageManager.Tools.Helper
@@ -40,21 +40,25 @@ namespace ImageManager.Tools.Helper
         /// <returns>目标子控件</returns>
         public static T? GetChildObject<T>(DependencyObject obj, string name = "", bool onlyVisible = false) where T : FrameworkElement
         {
-            var queue = new Queue<DependencyObject>();
+            Queue<DependencyObject> queue = new();
             queue.Enqueue(obj);
 
             while (queue.Count > 0)
             {
-                var parent = queue.Dequeue();
+                DependencyObject parent = queue.Dequeue();
                 for (int i = 0; i <= VisualTreeHelper.GetChildrenCount(parent) - 1; i++)
                 {
-                    var child = VisualTreeHelper.GetChild(parent, i);
+                    DependencyObject child = VisualTreeHelper.GetChild(parent, i);
                     if (child is FrameworkElement element && onlyVisible && element.Visibility != Visibility.Visible)
+                    {
                         continue;
+                    }
 
                     queue.Enqueue(child);
                     if (child is T t && t.Name == name | string.IsNullOrEmpty(name))
+                    {
                         return t;
+                    }
                 }
             }
             return null;

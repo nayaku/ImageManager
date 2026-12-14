@@ -1,3 +1,11 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq.Dynamic.Core;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using FreeImageAPI;
 using HandyControl.Tools.Extension;
 using ImageManager.Data;
@@ -7,14 +15,6 @@ using ImageManager.Settings;
 using ImageManager.Tools.Helper;
 using Microsoft.EntityFrameworkCore;
 using StyletIoC;
-using System.Diagnostics;
-using System.Globalization;
-using System.Linq.Dynamic.Core;
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
 using Label = ImageManager.Data.Model.Label;
 using Path = System.IO.Path;
 
@@ -23,7 +23,7 @@ namespace ImageManager.ViewModels
     public class MainPageViewModel : PropertyChangedBase, IInjectionAware
     {
         private readonly object _fatherViewModel;
-        private ImageContext _context;
+        private readonly ImageContext _context;
         private int _skipNum = 0;
         private readonly Logger _logger = LoggerFactory.GetLogger(nameof(MainPageViewModel));
 
@@ -42,9 +42,12 @@ namespace ImageManager.ViewModels
         {
             get
             {
-                var message = string.Format("{0:N0}张图片", PictureNum);
+                string message = string.Format("{0:N0}张图片", PictureNum);
                 if (SelectPictureNum != 0)
+                {
                     message += string.Format("，选中{0:N0}张", SelectPictureNum);
+                }
+
                 return message;
             }
         }
@@ -70,13 +73,8 @@ namespace ImageManager.ViewModels
         public bool IsOrderByAddingState => OrderBy == OrderByEnum.AddState;
 
         public bool IsGroup { get => UserSettingsData.IsGroup; set => UserSettingsData.IsGroup = value; }
-        public List<IGrouping<string, PictureSelectableItemWrapper>>? PictureGroups
-        {
-            get
-            {
-                if (IsGroup)
-                {
-                    return OrderBy switch
+        public List<IGrouping<string, PictureSelectableItemWrapper>>? PictureGroups => IsGroup
+                    ? OrderBy switch
                     {
                         OrderByEnum.AddTime => Pictures.GroupBy(p => p.Item.AddTime.ToString("yyyy-MM")).ToList(),
                         OrderByEnum.Title => Pictures
@@ -92,23 +90,16 @@ namespace ImageManager.ViewModels
                             _ => "未知状态"
                         }).ToList(),
                         _ => null,
-                    };
-                }
-                else
-                {
-                    return null;
-                }
-            }
-        }
+                    }
+                    : null;
 
         public double CardWidth
         {
-            get => UserSettingsData.CardWidth;
-            set { UserSettingsData.CardWidth = value; }
+            get => UserSettingsData.CardWidth; set => UserSettingsData.CardWidth = value;
         }
         public double MaxCardWidth { get; set; }
 
-        public BindableCollection<Label> FilterLabels { get; set; } = new();
+        public BindableCollection<Label> FilterLabels { get; set; } = [];
         public bool ShowFilterLabelPanel { get; set; }
 
         public MainPageViewModel(object fatherViewModel, ImageContext context)
@@ -126,31 +117,41 @@ namespace ImageManager.ViewModels
 
         public void UpdatePicture()
         {
-            var takeNum = UserSettingsData.TakePictureNumOneTime;
+            int takeNum = UserSettingsData.TakePictureNumOneTime;
             if (_skipNum == 0)
+            {
                 takeNum = UserSettingsData.FirstLoadPictureNum;
-            IQueryable<Picture> query;
-            if (_fatherViewModel is AddImageViewModel addImageViewModel)
-                query = addImageViewModel.Pictures.AsQueryable();
-            else
-                query = _context.Pictures.AsQueryable();
+            }
 
+            IQueryable<Picture> query = _fatherViewModel is AddImageViewModel addImageViewModel
+                ? addImageViewModel.Pictures.AsQueryable()
+                : _context.Pictures.AsQueryable();
             if (_fatherViewModel is RootViewModel rootViewModel && rootViewModel.SearchText != null)
+            {
                 query = query.Where(p => EF.Functions.Like(p.Title, "%" + rootViewModel.SearchText + "%"));
+            }
             // TODO like可能有问题
             if (FilterLabels.Count != 0)
+            {
                 query = query.Where(p => p.Labels.Count(l => FilterLabels.Contains(l)) == FilterLabels.Count);
-            var orderBy = Enum.GetName(OrderBy)!;
+            }
+
+            string orderBy = Enum.GetName(OrderBy)!;
             if (IsDesc)
+            {
                 orderBy += " desc";
+            }
+
             query = query.OrderBy(orderBy);
             // 获取总数
             // 第一次加载
             if (_skipNum == 0)
+            {
                 PictureNum = query.Count();
+            }
             // 分页
             query = query.Skip(_skipNum).Take(takeNum);
-            var resPictures = query.Select(p => new PictureSelectableItemWrapper(p, IsAddPictureMode));
+            IQueryable<PictureSelectableItemWrapper> resPictures = query.Select(p => new PictureSelectableItemWrapper(p, IsAddPictureMode));
             // 第一次加载
             if (_skipNum == 0)
             {
@@ -185,22 +186,26 @@ namespace ImageManager.ViewModels
         public void PictureLabelClick(Label label)
         {
             if (!FilterLabels.Contains(label))
+            {
                 FilterLabels.Add(label);
+            }
         }
         public void DeletePictureLabel(object sender, RoutedEventArgs e)
         {
-            var label = (Label)((FrameworkElement)e.OriginalSource).DataContext;
-            var parent = (FrameworkElement)VisualTreeHelper.GetParent((DependencyObject)e.OriginalSource);
-            var picture = (PictureSelectableItemWrapper)(parent).DataContext;
+            Label label = (Label)((FrameworkElement)e.OriginalSource).DataContext;
+            FrameworkElement parent = (FrameworkElement)VisualTreeHelper.GetParent((DependencyObject)e.OriginalSource);
+            PictureSelectableItemWrapper picture = (PictureSelectableItemWrapper)parent.DataContext;
 
             picture.Item.Labels.Remove(label);
             if (!IsAddPictureMode)
+            {
                 _context.SaveChanges();
+            }
         }
 
         public void PictureSelectionChange()
         {
-            var selectNum = Pictures.Count(p => p.IsSelected);
+            int selectNum = Pictures.Count(p => p.IsSelected);
             SelectPictureNum = selectNum;
         }
 
@@ -209,7 +214,7 @@ namespace ImageManager.ViewModels
             if (e.WidthChanged)
             {
                 // 最小两栏
-                MaxCardWidth = (e.NewSize.Width) / 2 - 5;
+                MaxCardWidth = (e.NewSize.Width / 2) - 5;
                 CardWidth = Math.Min(CardWidth, MaxCardWidth);
             }
         }
@@ -218,20 +223,23 @@ namespace ImageManager.ViewModels
         public void StickPicture(object sender, MouseButtonEventArgs e)
         {
             if (IsAddPictureMode)
+            {
                 return;
-            var picture = ((PictureSelectableItemWrapper)((Image)sender).DataContext).Item;
-            var picturePath = Path.Join(picture.ImageFolderPath, picture.Path);
+            }
+
+            Picture picture = ((PictureSelectableItemWrapper)((Image)sender).DataContext).Item;
+            string picturePath = Path.Join(picture.ImageFolderPath, picture.Path);
             //var sticker = new StickerWindow(Path.Join(picture.ImageFolderPath, picture.Path));
             //sticker.Show();
-            var stickerViewModel = new StickerViewModel(picturePath);
+            StickerViewModel stickerViewModel = new(picturePath);
             WindowManager.ShowWindow(stickerViewModel);
         }
         public void StickPictureCommand()
         {
             SelectedPictures.ForEach(picture =>
             {
-                var path = Path.Join(picture.ImageFolderPath, picture.Path);
-                var stickerViewModel = new StickerViewModel(path);
+                string path = Path.Join(picture.ImageFolderPath, picture.Path);
+                StickerViewModel stickerViewModel = new(path);
                 WindowManager.ShowWindow(stickerViewModel);
             });
         }
@@ -242,9 +250,12 @@ namespace ImageManager.ViewModels
         public void StickPictureOf(PictureSelectableItemWrapper? wrapper)
         {
             if (wrapper?.Item == null)
+            {
                 return;
-            var picture = wrapper.Item;
-            var picturePath = Path.Join(picture.ImageFolderPath, picture.Path);
+            }
+
+            Picture picture = wrapper.Item;
+            string picturePath = Path.Join(picture.ImageFolderPath, picture.Path);
             WindowManager.ShowWindow(new StickerViewModel(picturePath));
         }
 
@@ -254,7 +265,9 @@ namespace ImageManager.ViewModels
         public void EmptyAddPictures()
         {
             if (_fatherViewModel is RootViewModel root)
+            {
                 root.AddPictures();
+            }
         }
 
         /// <summary>
@@ -263,15 +276,17 @@ namespace ImageManager.ViewModels
         public void EmptyAddFolders()
         {
             if (_fatherViewModel is RootViewModel root)
+            {
                 root.AddFolders();
+            }
         }
         private IEnumerable<Picture> SelectedPictures => Pictures.Where(x => x.IsSelected).Select(x => x.Item);
         public void OpenPictureWithExternalProgram()
         {
             SelectedPictures.ForEach(picture =>
             {
-                var path = Path.Join(picture.ImageFolderPath, picture.Path);
-                var p = new Process
+                string path = Path.Join(picture.ImageFolderPath, picture.Path);
+                Process p = new()
                 {
                     StartInfo = new ProcessStartInfo(path)
                     {
@@ -289,32 +304,38 @@ namespace ImageManager.ViewModels
         public void OpenPictureOf(PictureSelectableItemWrapper? wrapper)
         {
             if (wrapper?.Item == null)
+            {
                 return;
-            var path = Path.Join(wrapper.Item.ImageFolderPath, wrapper.Item.Path);
+            }
+
+            string path = Path.Join(wrapper.Item.ImageFolderPath, wrapper.Item.Path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
         public void CopyPicture()
         {
-            var pictures = SelectedPictures.ToList();
-            if (pictures.Count == 0) return;
+            List<Picture> pictures = SelectedPictures.ToList();
+            if (pictures.Count == 0)
+            {
+                return;
+            }
 
             try
             {
                 if (pictures.Count == 1)
                 {
                     // 单选：复制真实位图（PNG + CF_BITMAP），可直接粘入 PS / 聊天框
-                    var path = Path.Join(pictures[0].ImageFolderPath, pictures[0].Path);
-                    using var fib = FreeImageBitmap.FromFile(path);
-                    using var bitmap = fib.ToBitmap();
+                    string path = Path.Join(pictures[0].ImageFolderPath, pictures[0].Path);
+                    using FreeImageBitmap fib = FreeImageBitmap.FromFile(path);
+                    using System.Drawing.Bitmap bitmap = fib.ToBitmap();
                     ImageClipboardHelper.SetImage(bitmap);
                 }
                 else
                 {
                     // 多选：以文件拖放格式复制路径列表，粘到文件夹 / 其他程序直接出文件
-                    var paths = pictures
+                    string[] paths = pictures
                         .Select(p => Path.Join(p.ImageFolderPath, p.Path))
                         .ToArray();
-                    var dataObject = new DataObject(DataFormats.FileDrop, paths);
+                    DataObject dataObject = new(DataFormats.FileDrop, paths);
                     Clipboard.SetDataObject(dataObject, true);
                 }
             }
@@ -328,13 +349,13 @@ namespace ImageManager.ViewModels
         }
         public void CopyPicturePath()
         {
-            var paths = new List<string>();
+            List<string> paths = [];
             SelectedPictures.ForEach(picture =>
             {
-                var path = Path.Join(picture.ImageFolderPath, picture.Path);
+                string path = Path.Join(picture.ImageFolderPath, picture.Path);
                 paths.Add(path);
             });
-            var dataObject = new DataObject(DataFormats.Text, string.Join('\n', paths));
+            DataObject dataObject = new(DataFormats.Text, string.Join('\n', paths));
             try
             {
                 Clipboard.SetDataObject(dataObject, true);
@@ -348,41 +369,47 @@ namespace ImageManager.ViewModels
         }
         public void AddPictureLabel()
         {
-            var pictureAddLabelViewModel = new PictureAddLabelViewModel();
+            PictureAddLabelViewModel pictureAddLabelViewModel = new();
             Container.BuildUp(pictureAddLabelViewModel);
             bool? res = WindowManager.ShowDialog(pictureAddLabelViewModel);
             if (res ?? false)
             {
-                var label = _context.Labels.SingleOrDefault(l => l.Name == pictureAddLabelViewModel.SearchText)
+                Label label = _context.Labels.SingleOrDefault(l => l.Name == pictureAddLabelViewModel.SearchText)
                     ?? new Label { Name = pictureAddLabelViewModel.SearchText };
 
                 SelectedPictures.ForEach(p =>
                 {
                     if (!p.Labels.Contains(label))
+                    {
                         p.Labels.Add(label);
+                    }
                 });
                 Pictures.Refresh();
                 NotifyOfPropertyChange(nameof(PictureGroups));
                 if (!IsAddPictureMode)
+                {
                     _context.SaveChanges();
+                }
             }
         }
         public void DeletePicture()
         {
-            var res = DialogViewModel.Show(Container, "删除图片",
+            bool? res = DialogViewModel.Show(Container, "删除图片",
                 "确定删除选中的图片吗？", "删  除", "取  消", confirmButtonStyle: "ButtonDanger");
             if (res ?? false)
             {
-                var deletePictures = Pictures.Where(p => p.IsSelected).ToList();
+                List<PictureSelectableItemWrapper> deletePictures = Pictures.Where(p => p.IsSelected).ToList();
                 _context.Pictures.RemoveRange(deletePictures.Select(p => p.Item));
                 _context.SaveChanges();
                 Pictures.RemoveRange(deletePictures);
-                var deleteFiles = new List<string>();
+                List<string> deleteFiles = [];
                 deletePictures.ForEach(p =>
                 {
                     deleteFiles.Add(Path.Join(p.Item.ImageFolderPath, p.Item.Path));
                     if (p.Item.ThumbnailPath != null)
+                    {
                         deleteFiles.Add(Path.Join(p.Item.ImageFolderPath, p.Item.ThumbnailPath));
+                    }
                 });
                 UserSettingsData.WaitToDeleteFiles = deleteFiles;
             }
@@ -390,7 +417,7 @@ namespace ImageManager.ViewModels
 
         public void UpdateOrderBy(string orderByString)
         {
-            var orderBy = (OrderByEnum)Enum.Parse(typeof(OrderByEnum), orderByString);
+            OrderByEnum orderBy = (OrderByEnum)Enum.Parse(typeof(OrderByEnum), orderByString);
             if (orderBy != OrderBy)
             {
                 OrderBy = orderBy;
@@ -400,7 +427,7 @@ namespace ImageManager.ViewModels
 
         public void UpdateIsDesc(string isDescString)
         {
-            var isDesc = Boolean.Parse(isDescString);
+            bool isDesc = bool.Parse(isDescString);
             if (IsDesc != isDesc)
             {
                 IsDesc = isDesc;
@@ -409,7 +436,7 @@ namespace ImageManager.ViewModels
         }
         public void SetGroup(string isGroupString)
         {
-            var isGroup = Boolean.Parse(isGroupString);
+            bool isGroup = bool.Parse(isGroupString);
             IsGroup = isGroup;
             RefreshPicture();
         }
@@ -419,19 +446,27 @@ namespace ImageManager.ViewModels
             Pictures.Where(x => x.IsSelected).ForEach(p =>
             {
                 if (p.IsEnabled)
+                {
                     p.AcceptToAdd = accept;
+                }
             });
         }
 
         /// <summary>
         /// 右键菜单：接受添加。
         /// </summary>
-        public void AcceptAdd() => AcceptToAdd(true);
+        public void AcceptAdd()
+        {
+            AcceptToAdd(true);
+        }
 
         /// <summary>
         /// 右键菜单：拒绝添加。
         /// </summary>
-        public void RejectAdd() => AcceptToAdd(false);
+        public void RejectAdd()
+        {
+            AcceptToAdd(false);
+        }
         #endregion
 
         #region 来自上一层调用

@@ -1,7 +1,7 @@
-﻿using ImageManager.Data;
+using System.Windows.Input;
+using ImageManager.Data;
 using ImageManager.Data.Model;
 using StyletIoC;
-using System.Windows.Input;
 
 namespace ImageManager.ViewModels
 {
@@ -17,10 +17,13 @@ namespace ImageManager.ViewModels
         }
         public void UpdateSearchedLabels()
         {
-            var query = Context.Labels.AsQueryable();
-            var searchText = SearchText?.Trim();
+            IQueryable<Label> query = Context.Labels.AsQueryable();
+            string? searchText = SearchText?.Trim();
             if (!string.IsNullOrEmpty(searchText))
+            {
                 query = query.Where(l => l.Name.Contains(searchText));
+            }
+
             SearchedLabels = query.OrderByDescending(l => l.Num).ToList();
             ShowLabelPopup = true;
         }
@@ -66,12 +69,16 @@ namespace ImageManager.ViewModels
         }
         public void OK(string okString)
         {
-            var ok = bool.Parse(okString);
+            bool ok = bool.Parse(okString);
             SearchText = SearchText.Trim();
             if (ok && SearchText != string.Empty)
+            {
                 RequestClose(ok);
+            }
             else
+            {
                 RequestClose(false);
+            }
         }
     }
 }

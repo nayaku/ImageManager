@@ -1,9 +1,9 @@
-using ImageManager.Logging;
-using ImageManager.Settings;
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Windows.Media.Imaging;
+using ImageManager.Logging;
+using ImageManager.Settings;
+using Microsoft.EntityFrameworkCore;
 
 namespace ImageManager.Data.Model
 {
@@ -30,7 +30,7 @@ namespace ImageManager.Data.Model
         public byte[] Hash { get; set; }
         [Required]
         public byte[]? WeakHash { get; set; }
-        public virtual List<Label> Labels { get; set; } = new();
+        public virtual List<Label> Labels { get; set; } = [];
 
         [NotMapped]
         public bool AcceptToAdd { get; set; }
@@ -39,24 +39,19 @@ namespace ImageManager.Data.Model
         [NotMapped]
         public List<Picture> SimilarPictures { get; set; }
         [NotMapped]
-        public PictureAddStateEnum AddState
-        {
-            get
-            {
-                if (SamePicture?.Count > 0)
-                    return PictureAddStateEnum.SameConflict;
-                if (SimilarPictures?.Count > 0)
-                    return PictureAddStateEnum.SimilarConflict;
-                return PictureAddStateEnum.WaitToAdd;
-            }
-        }
+        public PictureAddStateEnum AddState => SamePicture?.Count > 0
+                    ? PictureAddStateEnum.SameConflict
+                    : SimilarPictures?.Count > 0 ? PictureAddStateEnum.SimilarConflict : PictureAddStateEnum.WaitToAdd;
         [NotMapped]
         public string ImageFolderPath { get; set; }
         public void SetDefaultImageFolderPath()
         {
-            var path = UserSettingsData.Default.ImageFolderPath;
+            string path = UserSettingsData.Default.ImageFolderPath;
             if (!System.IO.Path.IsPathRooted(path))
+            {
                 path = System.IO.Path.Join(AppDomain.CurrentDomain.BaseDirectory, path);
+            }
+
             ImageFolderPath = path;
         }
         public Picture()
@@ -66,15 +61,17 @@ namespace ImageManager.Data.Model
         public Picture(bool setDefaultPath = true)
         {
             if (setDefaultPath)
+            {
                 SetDefaultImageFolderPath();
+            }
         }
 
         public Uri ImageUri
         {
             get
             {
-                var fileName = ThumbnailPath ?? Path;
-                var filePath = System.IO.Path.Join(ImageFolderPath, fileName);
+                string fileName = ThumbnailPath ?? Path;
+                string filePath = System.IO.Path.Join(ImageFolderPath, fileName);
                 return new Uri(filePath);
             }
         }
@@ -83,8 +80,8 @@ namespace ImageManager.Data.Model
 
         public void CopyTo(string folderPath)
         {
-            var filePath = System.IO.Path.Join(ImageFolderPath, Path);
-            var newFilePath = System.IO.Path.Join(folderPath, Path);
+            string filePath = System.IO.Path.Join(ImageFolderPath, Path);
+            string newFilePath = System.IO.Path.Join(folderPath, Path);
             File.Copy(filePath, newFilePath);
             if (ThumbnailPath != null)
             {
@@ -97,7 +94,7 @@ namespace ImageManager.Data.Model
 
         public void SafeDeleteFile()
         {
-            var logger = LoggerFactory.GetLogger(nameof(Picture));
+            Logger logger = LoggerFactory.GetLogger(nameof(Picture));
             try
             {
                 File.Delete(System.IO.Path.Join(ImageFolderPath, Path));
