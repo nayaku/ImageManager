@@ -15,7 +15,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using static ImageManager.Settings.ViewSettingsData;
 using Label = ImageManager.Data.Model.Label;
 using Path = System.IO.Path;
 
@@ -33,11 +32,7 @@ namespace ImageManager.ViewModels
         [Inject]
         public IContainer Container;
         [Inject]
-        public ViewSettingsData ViewSettings { get; set; }
-        [Inject]
-        public ConfigurationData Configuration { get; set; }
-        [Inject]
-        public AppStateData AppState { get; set; }
+        public UserSettingsData UserSettingsData { get; set; }
 
 
         public bool IsAddPictureMode => _fatherViewModel is AddImageViewModel;
@@ -68,13 +63,13 @@ namespace ImageManager.ViewModels
         /// </summary>
         public bool HasSelection => SelectPictureNum > 0;
 
-        public bool IsDesc { get => ViewSettings.IsDesc; set => ViewSettings.IsDesc = value; }
-        public OrderByEnum OrderBy { get => ViewSettings.OrderBy; set => ViewSettings.OrderBy = value; }
+        public bool IsDesc { get => UserSettingsData.IsDesc; set => UserSettingsData.IsDesc = value; }
+        public OrderByEnum OrderBy { get => UserSettingsData.OrderBy; set => UserSettingsData.OrderBy = value; }
         public bool IsOrderByAddTime => OrderBy == OrderByEnum.AddTime;
         public bool IsOrderByTitle => OrderBy == OrderByEnum.Title;
         public bool IsOrderByAddingState => OrderBy == OrderByEnum.AddState;
 
-        public bool IsGroup { get => ViewSettings.IsGroup; set => ViewSettings.IsGroup = value; }
+        public bool IsGroup { get => UserSettingsData.IsGroup; set => UserSettingsData.IsGroup = value; }
         public List<IGrouping<string, PictureSelectableItemWrapper>>? PictureGroups
         {
             get
@@ -108,8 +103,8 @@ namespace ImageManager.ViewModels
 
         public double CardWidth
         {
-            get => ViewSettings.CardWidth;
-            set { ViewSettings.CardWidth = value; }
+            get => UserSettingsData.CardWidth;
+            set { UserSettingsData.CardWidth = value; }
         }
         public double MaxCardWidth { get; set; }
 
@@ -131,9 +126,9 @@ namespace ImageManager.ViewModels
 
         public void UpdatePicture()
         {
-            var takeNum = Configuration.TakePictureNumOneTime;
+            var takeNum = UserSettingsData.TakePictureNumOneTime;
             if (_skipNum == 0)
-                takeNum = Configuration.FirstLoadPictureNum;
+                takeNum = UserSettingsData.FirstLoadPictureNum;
             IQueryable<Picture> query;
             if (_fatherViewModel is AddImageViewModel addImageViewModel)
                 query = addImageViewModel.Pictures.AsQueryable();
@@ -389,7 +384,7 @@ namespace ImageManager.ViewModels
                     if (p.Item.ThumbnailPath != null)
                         deleteFiles.Add(Path.Join(p.Item.ImageFolderPath, p.Item.ThumbnailPath));
                 });
-                AppState.WaitToDeleteFiles = deleteFiles;
+                UserSettingsData.WaitToDeleteFiles = deleteFiles;
             }
         }
 

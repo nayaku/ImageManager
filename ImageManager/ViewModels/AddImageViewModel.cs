@@ -34,8 +34,8 @@ namespace ImageManager.ViewModels
 
             MainPageViewModel = new(this, context)
             {
-                ViewSettings = new() { AutoSave = false },
-                OrderBy = ViewSettingsData.OrderByEnum.AddState,
+                UserSettingsData = new() { AutoSave = false },
+                OrderBy = OrderByEnum.AddState,
                 IsGroup = true,
             };
             _context = context;

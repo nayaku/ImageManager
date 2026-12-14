@@ -123,7 +123,7 @@ namespace ImageManager.ViewModels
         // 新建贴片
         private void RegisterNewSticker()
         {
-            AppStateData.Default.Stickers.Add(_state.ImageFileName);
+            UserSettingsData.Default.Stickers.Add(_state.ImageFileName);
         }
 
         // ── View 生命周期 ────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ namespace ImageManager.ViewModels
         public void CloseWindow()
         {
             // 用户主动关闭单张贴片：移出清单
-            AppStateData.Default.Stickers.Remove(_state.ImageFileName);
+            UserSettingsData.Default.Stickers.Remove(_state.ImageFileName);
             RequestClose();
         }
 

@@ -1,4 +1,6 @@
-﻿using ImageManager.Tools;
+﻿using ImageManager.Themes;
+using ImageManager.Tools;
+using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations;
 
 namespace ImageManager.Settings
@@ -80,6 +82,44 @@ namespace ImageManager.Settings
         [Range(0.6, 1.0, MaximumIsExclusive = true, ErrorMessage = "图片相似度阈值必须在 0.6 到 1 之间")]
         public double SimilarityThreshold { get; set; } = 0.9;
 
+        /// <summary>
+        /// 每次加载图片数量
+        /// </summary>
+        public int TakePictureNumOneTime { get; set; } = 20;
+
+        /// <summary>
+        /// 第一次加载图片数量
+        /// </summary>
+        public int FirstLoadPictureNum { get; set; } = 50;
+
+        /// <summary>
+        /// 下次启动需要删除的图片
+        /// </summary>
+        public List<string>? WaitToDeleteFiles { get; set; }
+
+        /// <summary>
+        /// 已打开贴片
+        /// </summary>
+        public ObservableCollection<string> Stickers { get; set; } = [];
+
+        /// <summary>
+        /// 主题模式（明 / 暗 / 跟随系统）
+        /// </summary>
+        public ThemeMode ThemeMode { get; set; } = ThemeMode.System;
+        /// <summary>
+        /// 强调色序号，对应 Themes/Tokens.Common.xaml 中的 AppAccent0..5
+        /// </summary>
+        public int AccentIndex { get; set; } = 0;
+        /// <summary>
+        /// 卡片宽度
+        /// </summary>
+        public double CardWidth { get; set; } = 240;
+
+
+        public OrderByEnum OrderBy { get; set; } = OrderByEnum.AddTime;
+        public bool IsDesc { get; set; } = true;
+        public bool IsGroup { get; set; } = false;
+
         private static UserSettingsData? _default = null;
         public static UserSettingsData Default
         {
@@ -123,4 +163,6 @@ namespace ImageManager.Settings
                 out errorMessage, cancellationToken);
         }
     }
+
+    public enum OrderByEnum { AddTime, Title, AddState }
 }

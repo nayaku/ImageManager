@@ -12,15 +12,10 @@ namespace ImageManager
 {
     public class Bootstrapper : Bootstrapper<RootViewModel>
     {
-        private Logging.Logger _logger = LoggerFactory.GetLogger(nameof(Bootstrapper));
         protected override void ConfigureIoC(IStyletIoCBuilder builder)
         {
             var userSettingData = UserSettingsData.Default;
             builder.Bind<UserSettingsData>().ToInstance(userSettingData);
-            builder.Bind<ViewSettingsData>().ToInstance(ViewSettingsData.Default);
-            builder.Bind<ConfigurationData>().ToInstance(ConfigurationData.Default);
-            var appStateData = AppStateData.Default;
-            builder.Bind<AppStateData>().ToInstance(appStateData);
             builder.Bind<TempStateData>().ToInstance(TempStateData.Default);
 
             // 准备数据库
@@ -41,14 +36,14 @@ namespace ImageManager
                 // 解决SQLite并发处理的问题
                 using var context = new ImageContext();
                 // 清理待删除文件
-                if (appStateData.WaitToDeleteFiles != null)
+                if (userSettingData.WaitToDeleteFiles != null)
                 {
-                    foreach (var file in appStateData.WaitToDeleteFiles)
+                    foreach (var file in userSettingData.WaitToDeleteFiles)
                     {
                         if (File.Exists(file))
                             File.Delete(file);
                     }
-                    appStateData.WaitToDeleteFiles = null;
+                    userSettingData.WaitToDeleteFiles = null;
                 }
                 // 清理临时文件夹
                 foreach (var file in Directory.GetFiles(userSettingData.TempFolderPath))

@@ -39,12 +39,6 @@ namespace ImageManager.ViewModels
 
         [Inject]
         public UserSettingsData UserSettingData { get; set; }
-        [Inject]
-        public ViewSettingsData ViewSettingsData { get; set; }
-        [Inject]
-        public ConfigurationData ConfigurationData { get; set; }
-        [Inject]
-        public AppStateData AppState { get; set; }
         public bool ThemeConfigShow { get; set; } = false;
         public string SearchText { get; set; }
         public List<Label> SearchedLabels { get; set; }
@@ -120,7 +114,7 @@ namespace ImageManager.ViewModels
             if (UserSettingData.RestoreStickerOnStartup)
             {
                 var validFiles = new HashSet<string>();
-                foreach (var fileName in AppState.Stickers.ToList())
+                foreach (var fileName in UserSettingData.Stickers.ToList())
                 {
                     var imagePath = Path.Join(folder, fileName);
                     var statePath = Path.Join(folder, fileName + ".xml");
@@ -134,7 +128,7 @@ namespace ImageManager.ViewModels
                     else
                     {
                         // 图片或状态缺失，剔除残留登记
-                        AppState.Stickers.Remove(fileName);
+                        UserSettingData.Stickers.Remove(fileName);
                     }
                 }
                 // 删除未被任何贴片引用的孤儿文件（图片与 xml）
@@ -156,7 +150,7 @@ namespace ImageManager.ViewModels
             else
             {
                 // 不还原：清空登记与全部 STMP 文件
-                AppState.Stickers.Clear();
+                UserSettingData.Stickers.Clear();
                 foreach (var file in Directory.GetFiles(folder))
                 {
                     try
@@ -219,15 +213,15 @@ namespace ImageManager.ViewModels
         /// </summary>
         public ThemeMode ThemeMode
         {
-            get => ViewSettingsData.ThemeMode;
+            get => UserSettingData.ThemeMode;
             set
             {
-                if (ViewSettingsData.ThemeMode == value)
+                if (UserSettingData.ThemeMode == value)
                     return;
-                ViewSettingsData.ThemeMode = value;
-                AppTheme.Apply(value, ViewSettingsData.AccentIndex);
+                UserSettingData.ThemeMode = value;
+                AppTheme.Apply(value, UserSettingData.AccentIndex);
                 RefreshSystemAccent();
-                ViewSettingsData.Flush();
+                UserSettingData.Flush();
             }
         }
 
@@ -258,14 +252,14 @@ namespace ImageManager.ViewModels
         /// </summary>
         public int AccentIndex
         {
-            get => ViewSettingsData.AccentIndex;
+            get => UserSettingData.AccentIndex;
             set
             {
-                if (ViewSettingsData.AccentIndex == value)
+                if (UserSettingData.AccentIndex == value)
                     return;
-                ViewSettingsData.AccentIndex = value;
+                UserSettingData.AccentIndex = value;
                 AppTheme.ApplyAccent(value);
-                ViewSettingsData.Flush();
+                UserSettingData.Flush();
             }
         }
 
@@ -638,16 +632,13 @@ namespace ImageManager.ViewModels
             // 得手动调用
             _container.BuildUp(MainPageViewModel);
             MainPageViewModel.ParametersInjected();
-            AppTheme.Apply(ViewSettingsData.ThemeMode, ViewSettingsData.AccentIndex);
+            AppTheme.Apply(UserSettingData.ThemeMode, UserSettingData.AccentIndex);
             RefreshSystemAccent();
         }
 
         protected override void OnClose()
         {
             UserSettingData.Flush();
-            ViewSettingsData.Flush();
-            ConfigurationData.Flush();
-            AppState.Flush();
             Application.Current.Shutdown();
         }
     }
