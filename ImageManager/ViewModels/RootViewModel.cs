@@ -39,7 +39,7 @@ namespace ImageManager.ViewModels
 
         [Inject]
         public UserSettingsData UserSettingData { get; set; }
-        public bool ThemeConfigShow { get; set; } = false;
+        public bool ThemeConfigShow { get; set; }
         public string SearchText { get; set; }
         public List<Label> SearchedLabels { get; set; }
         public MainPageViewModel MainPageViewModel { get; set; }
@@ -113,7 +113,7 @@ namespace ImageManager.ViewModels
             if (UserSettingData.RestoreStickerOnStartup)
             {
                 HashSet<string> validFiles = [];
-                foreach (string? fileName in UserSettingData.Stickers.ToList())
+                foreach (string fileName in UserSettingData.Stickers.ToList())
                 {
                     string imagePath = Path.Join(folder, fileName);
                     string statePath = Path.Join(folder, fileName + ".xml");
@@ -344,29 +344,6 @@ namespace ImageManager.ViewModels
             AddImageViewModel addImageViewModel = new(pictures, message, AddPictureSuccess, _context);
             _container.BuildUpEx(addImageViewModel);
             _windowManager.ShowWindow(addImageViewModel);
-            //var progressViewModel = new ProgressViewModel((progress, cancellationToken) =>
-            //{
-            //    using var context = _container.Get<ImageContext>();
-            //    var addPictureProcessor = new AddPictureProcessor(UserSettingData, context);
-            //    var addPictureResult = addPictureProcessor.Process(dirFiles, progress, cancellationToken);
-            //    if (cancellationToken.IsCancellationRequested)
-            //        return;
-            //    var (pictures, notPictureNum, errorNum, archiveNum) = addPictureResult!.Value;
-            //    // 准备完成，等待用户选择需要添加的图片
-            //    var samePictureNum = pictures.Count(p => p.SamePicture?.Count > 0);
-            //    var similarPictureNum = pictures.Count(p => p.SimilarPictures?.Count > 0);
-            //    var message = $"共扫描到{pictures.Count}张图片（来自{archiveNum}个图库文件），" +
-            //        $"跳过{notPictureNum}个非图片文件和{errorNum}个处理失败的文件；" +
-            //        $"其中重复{samePictureNum}张、相似{similarPictureNum}张。";
-            //    var addImageViewModel = new AddImageViewModel(pictures, message, AddPictureSuccess);
-            //    _container.BuildUpEx(addImageViewModel);
-            //    Execute.OnUIThread(() =>
-            //    {
-            //        _windowManager.ShowWindow(addImageViewModel);
-            //    });
-            //});
-            //_container.BuildUpEx(progressViewModel);
-            //_windowManager.ShowWindow(progressViewModel);
         }
 
         private void AddPictureSuccess(object? sender, int pictureNum)
@@ -406,7 +383,7 @@ namespace ImageManager.ViewModels
                 return;
             }
             // 扫描和准备文件
-            AddPicturesInnerAsync([.. dialog.FileNames]);
+            _ = AddPicturesInnerAsync([.. dialog.FileNames]);
         }
 
         public void DragOver(object sender, DragEventArgs e)
@@ -419,34 +396,47 @@ namespace ImageManager.ViewModels
             e.Handled = true;
         }
 
+        private string SaveBitmapSourceToTempFile(BitmapSource bitmap)
+        {
+            string tempFile = Path.GetTempFileName();
+            using (FileStream fileStream = new(tempFile, FileMode.Create))
+            {
+                PngBitmapEncoder encoder = new();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                encoder.Save(fileStream);
+            }
+            return tempFile;
+        }
+
         public void Drop(object sender, DragEventArgs e)
         {
+            List<string> dirFiles;
             if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
                 e.Data.GetData(DataFormats.FileDrop) is string[] paths &&
                 paths.Length > 0)
             {
-                AddPicturesInnerAsync([.. paths]);
+                dirFiles = [.. paths];
             }
             else if (e.Data.GetDataPresent(DataFormats.Bitmap) &&
                      e.Data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
             {
-                string tempFile = Path.GetTempFileName();
-                using (FileStream fileStream = new(tempFile, FileMode.Create))
-                {
-                    PngBitmapEncoder encoder = new();
-                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                    encoder.Save(fileStream);
-                }
-                AddPicturesInnerAsync([tempFile]);
+                string tempFile = SaveBitmapSourceToTempFile(bitmap);
+                dirFiles = [tempFile];
             }
             else if (e.Data.GetDataPresent("FileContents"))
             {
                 string[] tempFile = VirtualFileHelper.SaveVirtualFileToDisk(e.Data);
-                if (tempFile.Length > 0)
+                if (tempFile.Length == 0)
                 {
-                    AddPicturesInnerAsync([.. tempFile]);
+                    return;
                 }
+                dirFiles = [.. tempFile];
             }
+            else
+            {
+                return;
+            }
+            _ = AddPicturesInnerAsync(dirFiles);
         }
 
         /// <summary>
@@ -459,11 +449,7 @@ namespace ImageManager.ViewModels
             if (result == DialogResult.OK)
             {
                 // 扫描和准备文件
-                AddPicturesInnerAsync([dialog.SelectedPath]);
-                //var addImageProgressViewModelWrap = new ProgressViewModelWrap_AddImage(
-                //                       new List<string>() { dialog.SelectedPath }, AddPictureSuccess);
-                //_container.BuildUpEx(addImageProgressViewModelWrap);
-                //_windowManager.ShowWindow(addImageProgressViewModelWrap.ProgressViewModel);
+                _ = AddPicturesInnerAsync([dialog.SelectedPath]);
             }
         }
 
@@ -485,14 +471,8 @@ namespace ImageManager.ViewModels
                 return;
             }
             // 保存到临时文件
-            string tempFile = Path.GetTempFileName();
-            using (FileStream fileStream = new(tempFile, FileMode.Create))
-            {
-                PngBitmapEncoder encoder = new();
-                encoder.Frames.Add(BitmapFrame.Create(image));
-                encoder.Save(fileStream);
-            }
-            AddPicturesInnerAsync([tempFile]);
+            string tempFile = SaveBitmapSourceToTempFile(image);
+            _ = AddPicturesInnerAsync([tempFile]);
         }
 
         public void StickClipboardImage()
@@ -525,7 +505,7 @@ namespace ImageManager.ViewModels
                 return;
             }
 
-            AddPicturesInnerAsync([.. dialog.FileNames]);
+            _ = AddPicturesInnerAsync([.. dialog.FileNames]);
         }
 
         private async void ExportDataAsync(string dataFilePath)
@@ -591,7 +571,7 @@ namespace ImageManager.ViewModels
                 if (preWindowState != WindowState.Minimized)
                 {
                     WindowState = WindowState.Minimized;
-                    Execute.PostToUIThreadAsync(async () =>
+                    Execute.PostToUIThreadAsync(async void () =>
                     {
                         await Task.Delay(500);
                         ScreenShotWindow.ShowScreenShotWindow(_windowManager);
