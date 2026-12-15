@@ -1,11 +1,13 @@
 using System.Security;
 using ImageManager.Data.Model;
+using ImageManager.Logging;
 using ImageManager.Settings;
 
 namespace ImageManager.Data
 {
     public class AddPictureProcessor(UserSettingsData userSettingData, ImageContext context)
     {
+        private readonly Logger _logger = LoggerFactory.GetLogger(nameof(AddPictureProcessor));
         /// <summary>
         /// 预计外部存档中图片的数量
         /// </summary>
@@ -136,11 +138,13 @@ namespace ImageManager.Data
                     else
                     {
                         _notPictureNum++;
+                        _logger.Error($"文件{file}不是图片文件");
                     }
                 }
                 catch (Exception)
                 {
                     _errorNum++;
+                    _logger.Error($"文件{file}处理时发生错误");
                 }
             }
             return pictures;
