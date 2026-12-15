@@ -606,7 +606,7 @@
             </controls:Canvas>
 
             <!--  空态  -->
-            <Grid Background="{DynamicResource AppPageBrush}" Visibility="{Binding HasPictures, Converter={x:Static s:BoolToVisibilityConverter.InverseInstance}}">
+            <Grid Background="{DynamicResource AppPageBrush}" Visibility="{Binding PicturesEmpty, Converter={x:Static s:BoolToVisibilityConverter.Instance}}">
                 <StackPanel
                     Margin="0,0,0,40"
                     HorizontalAlignment="Center"

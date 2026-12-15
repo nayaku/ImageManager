@@ -51,18 +51,18 @@ namespace ImageManager.ViewModels
                 return message;
             }
         }
-        public BindableCollection<PictureSelectableItemWrapper> Pictures { get; set; }
+        public BindableCollection<PictureSelectableItemWrapper> Pictures { get; set; } = [];
 
         /// <summary>
-        /// 是否正在加载图片，用于骨架屏。
+        /// 是否正在加载图片，用于骨架屏
         /// </summary>
         public bool IsLoading { get; set; }
         /// <summary>
-        /// 图库里是否已有图片，用于空态。
+        /// 图库里是否为空，用于空态
         /// </summary>
-        public bool HasPictures => Pictures?.Count > 0;
+        public bool PicturesEmpty => Pictures.Count == 0 && !IsLoading && !IsAddPictureMode;
         /// <summary>
-        /// 是否有选中项。
+        /// 是否有选中项
         /// </summary>
         public bool HasSelection => SelectPictureNum > 0;
 
