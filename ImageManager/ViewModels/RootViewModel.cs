@@ -398,13 +398,12 @@ namespace ImageManager.ViewModels
 
         private string SaveBitmapSourceToTempFile(BitmapSource bitmap)
         {
-            string tempFile = Path.GetTempFileName();
-            using (FileStream fileStream = new(tempFile, FileMode.Create))
-            {
-                PngBitmapEncoder encoder = new();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                encoder.Save(fileStream);
-            }
+            // 使用 .png 后缀，避免 .tmp 导致后续扩展名校验失败
+            string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.png");
+            using FileStream fileStream = new(tempFile, FileMode.Create);
+            PngBitmapEncoder encoder = new();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            encoder.Save(fileStream);
             return tempFile;
         }
 
