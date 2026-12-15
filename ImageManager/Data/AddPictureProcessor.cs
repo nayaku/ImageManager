@@ -4,24 +4,18 @@ using ImageManager.Settings;
 
 namespace ImageManager.Data
 {
-    public class AddPictureProcessor
+    public class AddPictureProcessor(UserSettingsData userSettingData, ImageContext context)
     {
         /// <summary>
         /// 预计外部存档中图片的数量
         /// </summary>
         private const int EstimatedArchiveEntryCount = 100;
-        private readonly UserSettingsData _userSettingData;
-        private readonly ImageContext _context;
+        private readonly UserSettingsData _userSettingData = userSettingData;
+        private readonly ImageContext _context = context;
         private int _notPictureNum = 0;
         private int _errorNum = 0;
         private int _archiveNum = 0;
         private readonly List<string> _pictureFiles = [];
-
-        public AddPictureProcessor(UserSettingsData userSettingData, ImageContext context)
-        {
-            _userSettingData = userSettingData;
-            _context = context;
-        }
 
         public AddPictureProcessorResult? Process(List<string> dirFiles,
             ProcessProgress progress,

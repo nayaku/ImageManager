@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Linq.Dynamic.Core;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using FreeImageAPI;
@@ -76,19 +75,18 @@ namespace ImageManager.ViewModels
         public List<IGrouping<string, PictureSelectableItemWrapper>>? PictureGroups => IsGroup
                     ? OrderBy switch
                     {
-                        OrderByEnum.AddTime => Pictures.GroupBy(p => p.Item.AddTime.ToString("yyyy-MM")).ToList(),
-                        OrderByEnum.Title => Pictures
+                        OrderByEnum.AddTime => [.. Pictures.GroupBy(p => p.Item.AddTime.ToString("yyyy-MM"))],
+                        OrderByEnum.Title => [.. Pictures
                             .GroupBy(p => !string.IsNullOrEmpty(p.Item.Title)
                             ? StringInfo.GetNextTextElement(p.Item.Title)
-                            : string.Empty)
-                            .ToList(),
-                        OrderByEnum.AddState => Pictures.GroupBy(p => p.Item.AddState switch
+                            : string.Empty)],
+                        OrderByEnum.AddState => [.. Pictures.GroupBy(p => p.Item.AddState switch
                         {
                             PictureAddStateEnum.WaitToAdd => "待添加",
                             PictureAddStateEnum.SameConflict => "相同冲突",
                             PictureAddStateEnum.SimilarConflict => "相似冲突",
                             _ => "未知状态"
-                        }).ToList(),
+                        })],
                         _ => null,
                     }
                     : null;
@@ -222,39 +220,21 @@ namespace ImageManager.ViewModels
         #region 右键菜单栏
         public void StickPicture(object sender, MouseButtonEventArgs e)
         {
-            if (IsAddPictureMode)
-            {
-                return;
-            }
-
-            Picture picture = ((PictureSelectableItemWrapper)((Image)sender).DataContext).Item;
-            string picturePath = Path.Join(picture.ImageFolderPath, picture.Path);
-            //var sticker = new StickerWindow(Path.Join(picture.ImageFolderPath, picture.Path));
-            //sticker.Show();
-            StickerViewModel stickerViewModel = new(picturePath);
-            WindowManager.ShowWindow(stickerViewModel);
+            FrameworkElement element = (FrameworkElement)sender;
+            PictureSelectableItemWrapper wrapper = (PictureSelectableItemWrapper)element.DataContext;
+            Picture picture = wrapper.Item;
+            StickPictureOf(picture);
         }
         public void StickPictureCommand()
         {
-            SelectedPictures.ForEach(picture =>
-            {
-                string path = Path.Join(picture.ImageFolderPath, picture.Path);
-                StickerViewModel stickerViewModel = new(path);
-                WindowManager.ShowWindow(stickerViewModel);
-            });
+            SelectedPictures.ForEach(StickPictureOf);
         }
 
         /// <summary>
-        /// 卡片悬停浮层：把单张图片贴到桌面。
+        /// 把单张图片贴到桌面
         /// </summary>
-        public void StickPictureOf(PictureSelectableItemWrapper? wrapper)
+        public void StickPictureOf(Picture picture)
         {
-            if (wrapper?.Item == null)
-            {
-                return;
-            }
-
-            Picture picture = wrapper.Item;
             string picturePath = Path.Join(picture.ImageFolderPath, picture.Path);
             WindowManager.ShowWindow(new StickerViewModel(picturePath));
         }
@@ -283,37 +263,20 @@ namespace ImageManager.ViewModels
         private IEnumerable<Picture> SelectedPictures => Pictures.Where(x => x.IsSelected).Select(x => x.Item);
         public void OpenPictureWithExternalProgram()
         {
-            SelectedPictures.ForEach(picture =>
-            {
-                string path = Path.Join(picture.ImageFolderPath, picture.Path);
-                Process p = new()
-                {
-                    StartInfo = new ProcessStartInfo(path)
-                    {
-                        UseShellExecute = true
-                    }
-                };
-                p.Start();
-            });
-
+            SelectedPictures.ForEach(OpenPictureOf);
         }
 
         /// <summary>
         /// 卡片悬停浮层：用外部程序打开单张图片。
         /// </summary>
-        public void OpenPictureOf(PictureSelectableItemWrapper? wrapper)
+        public void OpenPictureOf(Picture picture)
         {
-            if (wrapper?.Item == null)
-            {
-                return;
-            }
-
-            string path = Path.Join(wrapper.Item.ImageFolderPath, wrapper.Item.Path);
+            string path = Path.Join(picture.ImageFolderPath, picture.Path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
         public void CopyPicture()
         {
-            List<Picture> pictures = SelectedPictures.ToList();
+            List<Picture> pictures = [.. SelectedPictures];
             if (pictures.Count == 0)
             {
                 return;
@@ -332,9 +295,7 @@ namespace ImageManager.ViewModels
                 else
                 {
                     // 多选：以文件拖放格式复制路径列表，粘到文件夹 / 其他程序直接出文件
-                    string[] paths = pictures
-                        .Select(p => Path.Join(p.ImageFolderPath, p.Path))
-                        .ToArray();
+                    string[] paths = [.. pictures.Select(p => Path.Join(p.ImageFolderPath, p.Path))];
                     DataObject dataObject = new(DataFormats.FileDrop, paths);
                     Clipboard.SetDataObject(dataObject, true);
                 }

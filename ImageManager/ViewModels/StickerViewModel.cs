@@ -209,7 +209,6 @@ namespace ImageManager.ViewModels
             {
                 return;
             }
-            //Clipboard.SetImage(ImageUtility.BitmapToBitmapImage(_sourceBitmap));
 
             try
             {

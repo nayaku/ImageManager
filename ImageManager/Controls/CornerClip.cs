@@ -88,7 +88,7 @@ namespace ImageManager.Controls
         /// <summary>
         /// 生成只有上面两角带圆角的矩形。
         /// </summary>
-        private static Geometry CreateTopRoundedGeometry(double width, double height, double radius)
+        private static PathGeometry CreateTopRoundedGeometry(double width, double height, double radius)
         {
             radius = Math.Min(radius, Math.Min(width, height) / 2);
             PathFigure figure = new()

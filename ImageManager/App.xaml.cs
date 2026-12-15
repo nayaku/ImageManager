@@ -62,11 +62,13 @@ namespace ImageManager
                     string machineCode = Machine.GetMachineCode();
                     _logger.Log(LogLevel.Info, $"Machine Code: {machineCode}");
                 }
+#if DEBUG
                 catch (Exception)
                 {
-#if DEBUG
                     throw;
 #else
+                catch (Exception ex)
+                {
                     ThrowException(ex);
                     Shutdown();
 #endif

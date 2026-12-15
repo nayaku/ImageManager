@@ -106,7 +106,7 @@
                                             <Button
                                                 s:View.ActionTarget="{Binding Value, Source={StaticResource Proxy}}"
                                                 Command="{s:Action StickPictureOf}"
-                                                CommandParameter="{Binding}"
+                                                CommandParameter="{Binding Item}"
                                                 Style="{StaticResource AppRoundIconButton}"
                                                 ToolTip="贴片式打开">
                                                 <Path
@@ -123,7 +123,7 @@
                                             <Button
                                                 s:View.ActionTarget="{Binding Value, Source={StaticResource Proxy}}"
                                                 Command="{s:Action OpenPictureOf}"
-                                                CommandParameter="{Binding}"
+                                                CommandParameter="{Binding Item}"
                                                 Style="{StaticResource AppRoundIconButton}"
                                                 ToolTip="用外部程序打开">
                                                 <Path

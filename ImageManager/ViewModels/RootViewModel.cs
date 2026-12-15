@@ -396,7 +396,7 @@ namespace ImageManager.ViewModels
             e.Handled = true;
         }
 
-        private string SaveBitmapSourceToTempFile(BitmapSource bitmap)
+        private static string SaveBitmapSourceToTempFile(BitmapSource bitmap)
         {
             // 使用 .png 后缀，避免 .tmp 导致后续扩展名校验失败
             string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.png");

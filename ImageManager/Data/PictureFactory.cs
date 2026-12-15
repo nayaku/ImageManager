@@ -9,17 +9,8 @@ using Shipwreck.Phash.Bitmaps;
 
 namespace ImageManager.Data
 {
-    public class PictureFactory
+    public class PictureFactory(UserSettingsData userSettingData, ImageContext context)
     {
-        private readonly UserSettingsData UserSettingData;
-        private readonly ImageContext _context;
-
-        public PictureFactory(UserSettingsData userSettingData, ImageContext context)
-        {
-            UserSettingData = userSettingData;
-            _context = context;
-        }
-
         /// <summary>
         /// 添加临时图片
         /// </summary>
@@ -33,55 +24,55 @@ namespace ImageManager.Data
             bool deleteSourceFile = false)
         {
             byte[] md5;
-            FreeImageAPI.FREE_IMAGE_FORMAT fif;
-            FreeImageAPI.FIBITMAP fibitmap;
+            FREE_IMAGE_FORMAT fif;
+            FIBITMAP fibitmap;
             using (FileStream fs = File.OpenRead(filePath))
             using (BufferedStream reader = new(fs, 16 * 1024 * 1024)) //16MB
             {
 
                 // 判断是否为可读格式
-                fif = FreeImageAPI.FreeImage.GetFIFFromFilename(filePath);
-                if (fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_UNKNOWN)
+                fif = FreeImage.GetFIFFromFilename(filePath);
+                if (fif == FREE_IMAGE_FORMAT.FIF_UNKNOWN)
                 {
-                    if (fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_UNKNOWN)
+                    if (fif == FREE_IMAGE_FORMAT.FIF_UNKNOWN)
                     {
-                        throw new ImageFormatNotSupportException("图片格式不支持！");
+                        throw new UnsupportedImageFormatException("图片格式不支持！");
                     }
                 }
 
-                if (!FreeImageAPI.FreeImage.FIFSupportsReading(fif))
+                if (!FreeImage.FIFSupportsReading(fif))
                 {
-                    throw new ImageFormatNotSupportException("图片格式不支持读取！");
+                    throw new UnsupportedImageFormatException("图片格式不支持读取！");
                 }
 
                 // 读取图片
                 reader.Seek(0, SeekOrigin.Begin);
-                fibitmap = FreeImageAPI.FreeImage.LoadFromStream(reader, FreeImageAPI.FREE_IMAGE_LOAD_FLAGS.DEFAULT, ref fif);
+                fibitmap = FreeImage.LoadFromStream(reader, FREE_IMAGE_LOAD_FLAGS.DEFAULT, ref fif);
                 if (fibitmap.IsNull)
                 {
-                    throw new ImageFormatNotSupportException("FreeImage 无法解码图片数据");
+                    throw new UnsupportedImageFormatException("FreeImage 无法解码图片数据");
                 }
                 // 读取md5
                 reader.Seek(0, SeekOrigin.Begin);
                 md5 = MD5.HashData(reader);
             }
 
-            int width = (int)FreeImageAPI.FreeImage.GetWidth(fibitmap);
-            int height = (int)FreeImageAPI.FreeImage.GetHeight(fibitmap);
+            int width = (int)FreeImage.GetWidth(fibitmap);
+            int height = (int)FreeImage.GetHeight(fibitmap);
             // 判断是否为位图
-            if (FreeImageAPI.FreeImage.GetImageType(fibitmap) != FreeImageAPI.FREE_IMAGE_TYPE.FIT_BITMAP)
+            if (FreeImage.GetImageType(fibitmap) != FREE_IMAGE_TYPE.FIT_BITMAP)
             {
-                FIBITMAP newBitmap = FreeImageAPI.FreeImage.ConvertToType(fibitmap, FreeImageAPI.FREE_IMAGE_TYPE.FIT_BITMAP, true);
-                FreeImageAPI.FreeImage.Unload(fibitmap);
+                FIBITMAP newBitmap = FreeImage.ConvertToType(fibitmap, FREE_IMAGE_TYPE.FIT_BITMAP, true);
+                FreeImage.Unload(fibitmap);
                 fibitmap = newBitmap;
             }
             // 转换为GDI+图片
-            using Bitmap bitmap = FreeImageAPI.FreeImage.GetBitmap(fibitmap);
-            FreeImageAPI.FreeImage.Unload(fibitmap);
+            using Bitmap bitmap = FreeImage.GetBitmap(fibitmap);
+            FreeImage.Unload(fibitmap);
 
             // 相同图片判断
             List<Picture> samePictures = [];
-            Picture? samePicture = _context.Pictures.Where(p => p.Hash.SequenceEqual(md5)).SingleOrDefault();
+            Picture? samePicture = context.Pictures.Where(p => p.Hash.SequenceEqual(md5)).SingleOrDefault();
             if (samePicture != null)
             {
                 samePictures.Add(samePicture);
@@ -95,16 +86,16 @@ namespace ImageManager.Data
             // 相似判断
             byte[] phash = ImagePhash.ComputeDigest(bitmap.ToLuminanceImage()).Coefficients;
             List<Picture> similarPictures = [];
-            if (UserSettingData.EnableSimilarPictureCheck)
+            if (userSettingData.EnableSimilarPictureCheck)
             {
-                similarPictures.AddRange(_context.Pictures.AsEnumerable().Where(
-                    p => ImagePhash.GetCrossCorrelation(p.WeakHash, phash) > UserSettingData.SimilarityThreshold
-                    ).ToList());
+                similarPictures.AddRange(context.Pictures.AsEnumerable().Where(
+                    p => ImagePhash.GetCrossCorrelation(p.WeakHash, phash) > userSettingData.SimilarityThreshold
+                    ));
                 if (tempPictures != null)
                 {
                     similarPictures.AddRange(tempPictures.Where(
-                        p => ImagePhash.GetCrossCorrelation(p.WeakHash, phash) > UserSettingData.SimilarityThreshold
-                        ).ToList());
+                        p => ImagePhash.GetCrossCorrelation(p.WeakHash, phash) > userSettingData.SimilarityThreshold
+                        ));
                 }
             }
 
@@ -114,9 +105,9 @@ namespace ImageManager.Data
             {
                 string md5String = Convert.ToBase64String(md5).TrimEnd('=').Replace('+', '-').Replace('/', '_');
                 saveFileName = $"{md5String}{Random.Shared.Next()}";
-            } while (File.Exists(Path.Join(UserSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath))));
+            } while (File.Exists(Path.Join(userSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath))));
 
-            string tempFilePath = Path.Join(UserSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath));
+            string tempFilePath = Path.Join(userSettingData.TempFolderPath, saveFileName + Path.GetExtension(filePath));
             if (deleteSourceFile)
             {
                 File.Move(filePath, tempFilePath);
@@ -129,26 +120,26 @@ namespace ImageManager.Data
             string? thumbFileName = null;
             // 生成缩略图
             // 如果过宽或者格式不支持，生成缩略图
-            if (width > UserSettingData.ThumbnailWidth || !(
-                fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_BMP
-                || fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_JPEG
-                || fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_PNG
-                || fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_TIFF
-                || fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_GIF
-                || fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_ICO
-                || fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_TIFF))
+            if (width > userSettingData.ThumbnailWidth || !(
+                fif == FREE_IMAGE_FORMAT.FIF_BMP
+                || fif == FREE_IMAGE_FORMAT.FIF_JPEG
+                || fif == FREE_IMAGE_FORMAT.FIF_PNG
+                || fif == FREE_IMAGE_FORMAT.FIF_TIFF
+                || fif == FREE_IMAGE_FORMAT.FIF_GIF
+                || fif == FREE_IMAGE_FORMAT.FIF_ICO
+                || fif == FREE_IMAGE_FORMAT.FIF_TIFF))
             {
                 thumbFileName = saveFileName + "_s.png";
-                if (width > UserSettingData.ThumbnailWidth)
+                if (width > userSettingData.ThumbnailWidth)
                 {
-                    int targetWidth = UserSettingData.ThumbnailWidth;
+                    int targetWidth = userSettingData.ThumbnailWidth;
                     int targetHeight = bitmap.Height * targetWidth / bitmap.Width;
                     using Image thumb = bitmap.GetThumbnailImage(targetWidth, targetHeight, () => false, IntPtr.Zero); //ImageUtility.Resize(bitmap, targetWidth);
-                    thumb.Save(Path.Join(UserSettingData.TempFolderPath, thumbFileName));
+                    thumb.Save(Path.Join(userSettingData.TempFolderPath, thumbFileName));
                 }
                 else
                 {
-                    bitmap.Save(Path.Join(UserSettingData.TempFolderPath, thumbFileName));
+                    bitmap.Save(Path.Join(userSettingData.TempFolderPath, thumbFileName));
                 }
             }
 
@@ -193,30 +184,26 @@ namespace ImageManager.Data
 
         public static bool IsPictureFile(string filePath)
         {
-            FREE_IMAGE_FORMAT fif = FreeImageAPI.FreeImage.GetFileType(filePath, 0);
-            if (fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_UNKNOWN)
+            FREE_IMAGE_FORMAT fif = FreeImage.GetFileType(filePath, 0);
+            if (fif == FREE_IMAGE_FORMAT.FIF_UNKNOWN)
             {
-                fif = FreeImageAPI.FreeImage.GetFIFFromFilename(filePath);
-                if (fif == FreeImageAPI.FREE_IMAGE_FORMAT.FIF_UNKNOWN)
+                fif = FreeImage.GetFIFFromFilename(filePath);
+                if (fif == FREE_IMAGE_FORMAT.FIF_UNKNOWN)
                 {
                     return false;
                 }
             }
-            return FreeImageAPI.FreeImage.FIFSupportsReading(fif);
+            return FreeImage.FIFSupportsReading(fif);
         }
     }
 
     ///<summary>
     ///图片格式不支持
     ///</summary>
-    [Serializable]
-    public class ImageFormatNotSupportException : Exception
+    public class UnsupportedImageFormatException : Exception
     {
-        public ImageFormatNotSupportException() { }
-        public ImageFormatNotSupportException(string message) : base(message) { }
-        public ImageFormatNotSupportException(string message, Exception inner) : base(message, inner) { }
-        protected ImageFormatNotSupportException(
-          System.Runtime.Serialization.SerializationInfo info,
-          System.Runtime.Serialization.StreamingContext context) : base(info, context) { }
+        public UnsupportedImageFormatException() : base("不支持的图片格式。") { }
+        public UnsupportedImageFormatException(string message) : base(message) { }
+        public UnsupportedImageFormatException(string message, Exception inner) : base(message, inner) { }
     }
 }

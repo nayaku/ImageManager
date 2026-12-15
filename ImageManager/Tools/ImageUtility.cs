@@ -116,7 +116,7 @@ namespace ImageManager.Tools
 
             Bitmap bmp = new(m.PixelWidth, m.PixelHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); // 坑点：选Format32bppRgb将不带透明度
 
-            System.Drawing.Imaging.BitmapData data = bmp.LockBits(
+            BitmapData data = bmp.LockBits(
             new Rectangle(System.Drawing.Point.Empty, bmp.Size), System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
 
             m.CopyPixels(Int32Rect.Empty, data.Scan0, data.Height * data.Stride, data.Stride);
@@ -161,23 +161,23 @@ namespace ImageManager.Tools
             return image;
         }
 
-        public static Bitmap ConvertByteArrayToBitmap(byte[] bytes)
-        {
-            Bitmap? img = null;
-            try
-            {
-                if (bytes != null && bytes.Length != 0)
-                {
-                    MemoryStream ms = new(bytes);
-                    img = new Bitmap(ms);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(ex);
-            }
-            return img;
-        }
+        //public static Bitmap ConvertByteArrayToBitmap(byte[] bytes)
+        //{
+        //    Bitmap? img = null;
+        //    try
+        //    {
+        //        if (bytes != null && bytes.Length != 0)
+        //        {
+        //            MemoryStream ms = new(bytes);
+        //            img = new Bitmap(ms);
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Console.WriteLine(ex);
+        //    }
+        //    return img;
+        //}
 
         /// <summary>
         /// 比率缩放
@@ -233,7 +233,7 @@ namespace ImageManager.Tools
             catch (Exception ex)
             {
                 MessageBox.Show($"图片压缩异常{ex.Message}");
-                return null;
+                return new(input);
             }
         }
 

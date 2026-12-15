@@ -193,24 +193,6 @@ namespace ImageManager.ViewModels
                     DialogViewModel.Show(_container, "设置修改失败", errorMessage ?? "未知错误", "确定");
                     return;
                 }
-                //var progressViewModel = new ProgressViewModel((progress, cancellationToken) =>
-                //{
-                //    var result = method(
-                //        oldValue,
-                //        newValue,
-                //        _data,
-                //        progress,
-                //        out var errorMessage,
-                //        cancellationToken);
-                //    if (!result)
-                //    {
-                //        DialogViewModel.Show(_container, "设置修改失败", errorMessage ?? "未知错误", "确定");
-                //        return;
-                //    }
-                //    Execute.OnUIThread(done);
-                //});
-                //_container.BuildUpEx(progressViewModel);
-                //_windowManager.ShowWindow(progressViewModel);
             }
 
             // 更新值

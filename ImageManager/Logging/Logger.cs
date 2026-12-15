@@ -94,7 +94,9 @@ namespace ImageManager.Logging
 #if !DEBUG
             // 上传错误
             if (report)
+            {
                 Report.ReportCrash(level, message, exception, waitReport);
+            }
 #endif
         }
     }

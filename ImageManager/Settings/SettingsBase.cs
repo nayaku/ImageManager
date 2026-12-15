@@ -49,7 +49,7 @@ namespace ImageManager.Settings
             {
                 XmlSerializer xmlSerializer = new(typeof(T));
                 using FileStream fs = File.OpenRead(filePath);
-                T? instance = (T)xmlSerializer.Deserialize(fs);
+                T? instance = (T?)xmlSerializer.Deserialize(fs);
                 return instance;
             }
             catch (Exception ex)

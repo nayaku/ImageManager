@@ -5,7 +5,7 @@ namespace ImageManager.ViewModels
 {
     public class AboutViewModel : PropertyChangedBase
     {
-        public string Version => Assembly.GetEntryAssembly().GetName().Version.ToString(3);
+        public static string Version => Assembly.GetEntryAssembly().GetName().Version.ToString(3);
 
         public string OnlineCount { get; set; } = "获取中…";
 
