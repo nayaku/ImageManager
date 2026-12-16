@@ -69,7 +69,6 @@ namespace ImageManager.ViewModels
         public async Task AcceptAsync()
         {
             _isWorking = true;
-            Dialog dialog = Dialog.Show(new WaitingDialog());
             try
             {
                 List<Picture> toAddPictures = Pictures.Where(p => p.AcceptToAdd).ToList();
@@ -103,7 +102,6 @@ namespace ImageManager.ViewModels
             }
             finally
             {
-                dialog.Close();   // 无论成功还是失败都关闭
                 _isWorking = false;
                 _canClose = true;
                 Result = true;
